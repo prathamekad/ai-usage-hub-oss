@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Secure Provider Connection</title>
+  </head>
+  <body>
+    <main class="secure-shell">
+      <div class="security-mark" aria-hidden="true">✓</div>
+      <p class="eyebrow">AI Usage Hub secure entry</p>
+      <h1 id="provider-name">Provider</h1>
+      <p class="intro">This window is isolated from the browser dashboard. The entered credential is never returned to the dashboard.</p>
+
+      <section class="secure-card">
+        <label id="credential-label" for="credential-value">Credential</label>
+        <input id="credential-value" autocomplete="off" spellcheck="false" maxlength="4096" />
+        <p id="credential-help" class="help"></p>
+        <p class="clear-note">The field is cleared immediately when you choose an action.</p>
+      </section>
+
+      <div id="result" class="result" hidden></div>
+
+      <div class="action-grid">
+        <button id="test" type="button">Test connection</button>
+        <button id="session" type="button">Use for this session</button>
+        <button id="save" type="button" class="primary">Save securely</button>
+        <button id="cancel" type="button" class="quiet">Cancel</button>
+      </div>
+
+      <p class="footnote">Session-only values disappear when AI Usage Hub exits. Securely saved values use the operating-system-backed encrypted vault.</p>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,30 @@
+.command-center-calendar {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14px, 1fr));
+  gap: 3px;
+  min-width: 0;
+}
+.command-center-cell {
+  width: 100%;
+  aspect-ratio: 1;
+  border: 1px solid var(--cc-border, #2b2e36);
+  border-radius: 2px;
+  padding: 0;
+}
+.command-center-cell[data-state="missing"] { background: transparent; }
+.command-center-cell[data-level="0"] { background: var(--cc-track, #252830); }
+.command-center-cell[data-level="1"] { background: color-mix(in srgb, var(--cc-accent, #52a898) 28%, transparent); }
+.command-center-cell[data-level="2"] { background: color-mix(in srgb, var(--cc-accent, #52a898) 48%, transparent); }
+.command-center-cell[data-level="3"] { background: color-mix(in srgb, var(--cc-accent, #52a898) 70%, transparent); }
+.command-center-cell[data-level="4"] { background: var(--cc-accent, #52a898); }
+.command-center-matrix td, .command-center-matrix th { white-space: nowrap; }
+.command-center-flyout {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  width: min(360px, calc(100vw - 32px));
+  z-index: 45;
+}
+@media (prefers-reduced-motion: reduce) {
+  .command-center-flyout { transition: none; }
+}

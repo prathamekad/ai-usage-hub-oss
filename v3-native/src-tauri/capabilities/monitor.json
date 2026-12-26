@@ -1,0 +1,14 @@
+{
+  "identifier": "fixture-monitor",
+  "description": "IPC roster projection: monitor fixture webview only. No plugin permissions.",
+  "webviews": [
+    "monitor"
+  ],
+  "permissions": [
+    "allow-monitor-sample",
+    "allow-monitor-theme",
+    "allow-close-live-monitor",
+    "allow-open-hub",
+    "allow-smoke-observe"
+  ]
+}

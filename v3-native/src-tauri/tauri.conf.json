@@ -1,0 +1,50 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "AI Usage Hub M0 Fixture",
+  "version": "0.1.0-m0.1",
+  "identifier": "local.aiusagehub.m0fixture",
+  "build": {
+    "frontendDist": "../frontend-dist"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "AI Usage Hub | M0 Synthetic Fixture",
+        "width": 1280,
+        "height": 840,
+        "minWidth": 780,
+        "minHeight": 500,
+        "create": false
+      },
+      {
+        "label": "monitor",
+        "title": "AI Usage Hub | M0 Live Performance Fixture",
+        "url": "monitor.html",
+        "width": 350,
+        "height": 360,
+        "visible": false,
+        "decorations": false,
+        "resizable": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "focus": false,
+        "create": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'",
+      "capabilities": [
+        "fixture-main",
+        "fixture-monitor"
+      ]
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": [
+      "icons/icon.ico"
+    ]
+  }
+}

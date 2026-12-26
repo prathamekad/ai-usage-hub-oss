@@ -1,0 +1,43 @@
+{
+  "daily": [
+    {
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 1200000,
+      "costUSD": 8.25,
+      "date": "2026-09-24",
+      "inputTokens": 60000,
+      "models": {
+        "gpt-6-astra": {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 900000,
+          "inputTokens": 45000,
+          "isFallback": false,
+          "outputTokens": 9000,
+          "reasoningOutputTokens": 3000,
+          "totalTokens": 957000
+        },
+        "gpt-5.6-luna": {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 300000,
+          "inputTokens": 15000,
+          "isFallback": true,
+          "outputTokens": 2000,
+          "reasoningOutputTokens": 500,
+          "totalTokens": 317500
+        }
+      },
+      "outputTokens": 11000,
+      "reasoningOutputTokens": 3500,
+      "totalTokens": 1274500
+    }
+  ],
+  "totals": {
+    "cacheCreationTokens": 0,
+    "cacheReadTokens": 1200000,
+    "costUSD": 8.25,
+    "inputTokens": 60000,
+    "outputTokens": 11000,
+    "reasoningOutputTokens": 3500,
+    "totalTokens": 1274500
+  }
+}

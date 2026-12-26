@@ -1,0 +1,39 @@
+/* Subscription manual evidence: same Material 3 tonal surfaces as the rest of Hub. */
+.subscriptions-page { display: grid; gap: 18px; }
+.subscriptions-page .sub-identity { display: flex; align-items: center; gap: 15px; flex-wrap: wrap; }
+.subscriptions-page .sub-identity p { margin: 5px 0 0; }
+.subscriptions-page .sub-identity > .chip { margin-left: auto; }
+.subscriptions-page .notice { margin-top: 16px; line-height: 1.6; }
+.sub-layout { display: grid; grid-template-columns: minmax(275px, .8fr) minmax(340px, 1.2fr); gap: 18px; align-items: start; }
+.sub-form { display: grid; gap: 15px; max-width: 640px; }
+.sub-form label { display: grid; gap: 7px; font-weight: 600; color: var(--text); }
+.sub-form input, .sub-form select {
+  width: 100%; min-height: 42px; padding: 9px 13px;
+  background: var(--panel-2); color: var(--text);
+  border: 1px solid var(--line); border-radius: 13px; font: inherit;
+}
+.sub-form input:focus-visible, .sub-form select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sub-form button { width: fit-content; }
+.sub-form .muted { line-height: 1.55; margin: 0; }
+.sub-readings { display: grid; gap: 14px; }
+.sub-reading { display: grid; gap: 8px; padding: 17px 18px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 18px; }
+.sub-reading-head { display: flex; flex-wrap: wrap; gap: 5px 15px; align-items: center; justify-content: space-between; }
+.sub-reading .muted { font-size: .88rem; }
+.sub-meter-line { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-variant-numeric: tabular-nums; }
+.sub-meter { height: 12px; width: 100%; background: var(--line); border-radius: 999px; overflow: hidden; }
+.sub-meter > span { display: block; height: 100%; background: var(--chart-2); border-radius: inherit; }
+.sub-reading small { color: var(--muted); font-variant-numeric: tabular-nums; }
+@media (max-width: 1050px) { .sub-layout { grid-template-columns: 1fr; } }
+
+/* Dynamic, provider-neutral subscription panels */
+.subscriptions-page .sub-profiles { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px; }
+.subscriptions-page .sub-profile { display:grid;gap:16px;align-content:start;padding:18px;background:var(--panel-2);border:1px solid var(--line);border-radius:20px;min-width:0; }
+.subscriptions-page .sub-profile-title { display:flex;gap:11px;align-items:center;min-width:0; }
+.subscriptions-page .sub-profile-title>div { display:grid;gap:4px;min-width:0; }
+.subscriptions-page .sub-profile-title strong { overflow-wrap:anywhere; }
+.subscriptions-page .sub-profile-title small { color:var(--muted); }
+.subscriptions-page .sub-select { border:1px solid var(--line);background:var(--panel);color:var(--text);padding:8px 12px;border-radius:99px;cursor:pointer;white-space:nowrap; }
+.subscriptions-page .sub-two { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end; }
+.subscriptions-page .sub-two .muted { align-self:center;font-size:.83rem; }
+.subscriptions-page .sub-meter { max-width:100%; }
+@media(max-width:660px){.subscriptions-page .sub-two{grid-template-columns:1fr}.subscriptions-page .sub-reading-head{align-items:flex-start}}

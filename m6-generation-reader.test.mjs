@@ -1,0 +1,12 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {openGenerationStore} from './v3-native/generation-store.mjs';
+import {readCompleteGeneration} from './src/desktop/shared/generation-reader.ts';
+const dto=n=>({localUsage:{observations:Array.from({length:401},(_,i)=>({i,n}))},providerUsage:[],providerState:{},billing:[],collection:{runs:[]},metadata:{generatedAt:'2026-12-05T00:00:00.000Z',range:{from:'2026-12-05',to:'2026-12-05'}}});
+async function withStore(fn){const db=new DatabaseSync(':memory:');try{const s=openGenerationStore(db);s.publish(0,dto(1));await fn(s,{head:async()=>s.head(),readPage:async(...a)=>s.readPage(...a)});}finally{db.close();}}
+test('reader reconstructs actual stored generation losslessly',()=>withStore(async(s,t)=>{const r=await readCompleteGeneration(t);assert.deepEqual(JSON.parse(JSON.stringify(r.snapshot)),dto(1));}));
+test('refresh during paging refuses mixed generation',()=>withStore(async(s,t)=>{let n=0;const original=t.readPage;t.readPage=async(...a)=>{if(++n===3)s.publish(1,dto(2));return original(...a);};await assert.rejects(readCompleteGeneration(t),/Stale generation/);}));
+test('generation changes after final page: discard entire read',()=>withStore(async(s,t)=>{let n=0;t.head=async()=>{if(++n===2)s.publish(1,dto(2));return s.head();};await assert.rejects(readCompleteGeneration(t),/Generation changed/);}));
+test('wrong page pin or truncated content rejected',()=>withStore(async(s,t)=>{const original=t.readPage;for(const mode of ['wrong','short']){t.readPage=async(...a)=>{const p=await original(...a);return p.section==='localUsage.observations'?(mode==='wrong'?{...p,generation:2}:{...p,value:[]}):p;};await assert.rejects(readCompleteGeneration(t),/Invalid generation/);}}));
+test('cancelled read cannot publish a partial snapshot',()=>withStore(async(s,t)=>{const c=new AbortController();const original=t.readPage;t.readPage=async(...a)=>{c.abort();return original(...a);};await assert.rejects(readCompleteGeneration(t,c.signal),/cancelled/);}));
+test('duplicate or prototype-shaped manifest refused before fetching any page',()=>withStore(async(s,t)=>{const original=t.head;for(const name of ['constructor.x','metadata','localUsage']){t.head=async()=>{const h=await original();return {...h,sections:[...h.sections,{name,kind:'value',count:1,pageCount:1}]};};t.readPage=async()=>{throw Error('must not read');};await assert.rejects(readCompleteGeneration(t),/Invalid generation/);}}));

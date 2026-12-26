@@ -1,0 +1,66 @@
+{
+  "daily": [
+    {
+      "agent": "all",
+      "cacheCreationTokens": 1000,
+      "cacheReadTokens": 900000,
+      "inputTokens": 50000,
+      "metadata": { "agents": ["claude", "codex"] },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 1000,
+          "cacheReadTokens": 600000,
+          "cost": 4.5,
+          "inputTokens": 30000,
+          "modelName": "claude-opus-5-5",
+          "outputTokens": 12000
+        },
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 300000,
+          "cost": 1.25,
+          "inputTokens": 20000,
+          "modelName": "gpt-6-sol",
+          "outputTokens": 8000
+        }
+      ],
+      "modelsUsed": ["claude-opus-5-5", "gpt-6-sol"],
+      "outputTokens": 20000,
+      "period": "2026-09-24",
+      "totalCost": 5.75,
+      "totalTokens": 971000
+    },
+    {
+      "agent": "all",
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 100,
+      "inputTokens": 900,
+      "metadata": { "agents": ["opencode"] },
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 100,
+          "cost": 0,
+          "inputTokens": 900,
+          "missingPricing": true,
+          "modelName": "union-alpha",
+          "outputTokens": 200
+        }
+      ],
+      "modelsUsed": ["union-alpha"],
+      "outputTokens": 200,
+      "period": "2026-09-25",
+      "totalCost": 0,
+      "totalTokens": 1200
+    }
+  ],
+  "totals": {
+    "cacheCreationTokens": 1000,
+    "cacheReadTokens": 900100,
+    "inputTokens": 50900,
+    "outputTokens": 20200,
+    "totalCost": 5.75,
+    "totalTokens": 972200,
+    "unpricedModels": ["union-alpha"]
+  }
+}

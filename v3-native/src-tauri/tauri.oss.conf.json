@@ -1,0 +1,43 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "AI Usage Hub",
+  "version": "0.1.0",
+  "identifier": "dev.aiusagehub.desktop",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "AI Usage Hub",
+        "width": 1280,
+        "height": 840,
+        "minWidth": 780,
+        "minHeight": 500,
+        "create": false
+      },
+      {
+        "label": "monitor",
+        "title": "AI Usage Hub | Live Monitor",
+        "url": "monitor.html",
+        "width": 350,
+        "height": 360,
+        "visible": false,
+        "decorations": false,
+        "resizable": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "focus": false,
+        "create": false
+      }
+    ]
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "DeveloperTool",
+    "shortDescription": "Local-first usage telemetry for AI coding tools",
+    "icon": [
+      "icons/icon.ico",
+      "../../assets/app-icon.png"
+    ]
+  }
+}

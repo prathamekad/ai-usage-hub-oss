@@ -1,0 +1,14 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {computeQuotaForecast,latestQuotaReadings} from './src/desktop/shared/quota-display.ts';
+const now=Date.parse('2026-12-05T10:00:00Z');
+const row=(id,h,value,over={})=>({id,subscriptionId:'a',metricLabel:'fixture',windowLabel:'5h',measure:'used',unit:'percent',value,observedAt:new Date(now+h*3600000).toISOString(),resetAt:'2026-12-05T12:00:00Z',evidence:'manually_recorded',...over});
+const a=row('a',-2,20),b=row('b',-1,40);
+test('FIN-004 separate account must not supply forecast history',()=>assert.equal(computeQuotaForecast([{...a,subscriptionId:'b'},b],b,now),null));
+test('FIN-004 explicit reset cycle required',()=>{const x={...a,resetAt:undefined},y={...b,resetAt:undefined};assert.equal(computeQuotaForecast([x,y],y,now),null);});
+test('FIN-004 changed allowance cannot be compared',()=>{const x={...a,unit:'requests',limit:100},y={...b,unit:'requests',limit:200};assert.equal(computeQuotaForecast([x,y],y,now),null);});
+test('FIN-004 intervening reset or correction invalidates endpoint-only trend',()=>assert.equal(computeQuotaForecast([a,row('mid',-1.5,70),b],b,now),null));
+test('FIN-004 forecast cannot extend through reset',()=>{const x=computeQuotaForecast([a,b],b,now);assert.equal(x.velocityPerHour,20);assert.equal(x.estimatedExhaustionAt,undefined);});
+test('FIN-004 future and out-of-range readings are not valid evidence',()=>{for(const x of [row('x',1,60),row('x',-1,120),row('x',-1,-2)])assert.equal(computeQuotaForecast([a,x],x,now),null);});
+test('FIN-004 valid same-cycle monotonic sample yields forecast before reset',()=>{const x=row('x',-0.5,80),f=computeQuotaForecast([a,x],x,now);assert.equal(f.velocityPerHour,40);assert.equal(f.estimatedExhaustionAt,'2026-12-05T10:00:00.000Z');});
+test('FIN-004 simultaneous conflicting samples cannot select arbitrary quota',()=>assert.deepEqual(latestQuotaReadings([a,b,{...b,id:'c',value:50}]),[]));
+test('FIN-004 independent subscription identities do not collapse',()=>assert.equal(latestQuotaReadings([a,{...b,subscriptionId:'b'}]).length,2));

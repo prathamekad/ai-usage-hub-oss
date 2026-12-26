@@ -1,0 +1,21 @@
+{
+  "identifier": "fixture-main",
+  "description": "IPC roster projection: main fixture webview only. No plugin permissions.",
+  "webviews": [
+    "main"
+  ],
+  "permissions": [
+    "allow-prototype-summary",
+    "allow-analytics-summary",
+    "allow-shell-snapshot",
+    "allow-shell-settings",
+    "allow-shell-pricing",
+    "allow-shell-refresh-pricing",
+    "allow-shell-ledger",
+    "allow-shell-fx",
+    "allow-shell-refresh",
+    "allow-open-live-monitor",
+    "allow-release-identity",
+    "allow-smoke-observe"
+  ]
+}

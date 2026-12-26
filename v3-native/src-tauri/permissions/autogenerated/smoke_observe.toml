@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-smoke-observe"
+description = "Enables the smoke_observe command without any pre-configured scope."
+commands.allow = ["smoke_observe"]
+
+[[permission]]
+identifier = "deny-smoke-observe"
+description = "Denies the smoke_observe command without any pre-configured scope."
+commands.deny = ["smoke_observe"]

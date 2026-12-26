@@ -1,0 +1,253 @@
+/* Scan renderer sources, not mutable Cargo targets or live build artifacts. */
+@import "tailwindcss" source(none);
+@source "../";
+@source "../../../web";
+@source "../../../../v3-native/renderer.tsx";
+@source "../../../../v3-native/monitor-renderer.tsx";
+
+@theme {
+  --font-sans: 'IBM Plex Sans', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.hub-root {
+  font-family: var(--font-sans);
+  --surface-hover: #252931;
+  --surface-subtle: #17191d;
+  --input-bg: #14161a;
+  --border-color: #2b2e36;
+  --text-primary: #e7e5df;
+  --accent-color: #52a898;
+  --scroll-thumb: rgba(164, 161, 154, 0.22);
+  --scroll-thumb-hover: rgba(164, 161, 154, 0.38);
+}
+
+.hub-root[data-theme='light'] {
+  --surface-hover: #eae6dd;
+  --surface-subtle: #f0ede6;
+  --input-bg: #faf8f4;
+  --border-color: #d7d2c7;
+  --text-primary: #22211e;
+  --accent-color: #2b7569;
+  --scroll-thumb: rgba(88, 85, 78, 0.22);
+  --scroll-thumb-hover: rgba(88, 85, 78, 0.38);
+}
+
+.hub-root ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.hub-root ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.hub-root ::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border-radius: 99px;
+}
+
+.hub-root ::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover);
+}
+
+.surface-interactive:hover {
+  background-color: var(--surface-hover) !important;
+}
+
+.table-row-interactive:hover {
+  background-color: var(--surface-hover);
+}
+
+.kpi-interactive:hover {
+  background-color: var(--surface-subtle);
+}
+
+.hub-select {
+  background-color: var(--input-bg);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+
+.hub-select:hover,
+.hub-select:focus {
+  border-color: var(--accent-color);
+  outline: none;
+}
+
+.text-ellipsis-1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.provider-brand-svg {
+  width: 14px;
+  height: 14px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+/* Shared provider identity: fixed optical canvas, no baseline drift.
+   Themed mark colors match the analytical series. Original vector art is retained. */
+.neon-provider-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  font-weight: 500;
+  line-height: 20px;
+  vertical-align: middle;
+}
+.neon-provider-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  line-height: 0;
+}
+.neon-provider-mark .provider-logo {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  line-height: 1;
+  flex: none;
+}
+.neon-provider-mark .provider-brand-svg {
+  display: block;
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.neon-provider-mark [data-brand='gemini'] .provider-brand-svg,
+.neon-provider-mark [data-brand='deepseek'] .provider-brand-svg {
+  width: 19px;
+  height: 19px;
+}
+.neon-provider-mark .provider-wordmark {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+}
+.neon-provider-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.neon-provider-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.neon-provider-badge[data-compact='true'] {
+  gap: 5px;
+  line-height: 18px;
+}
+.neon-provider-badge[data-compact='true'] .neon-provider-mark {
+  width: 20px;
+  height: 20px;
+  flex-basis: 20px;
+}
+.neon-provider-badge[data-compact='true'] .provider-brand-svg {
+  width: 14px;
+  height: 14px;
+}
+.neon-provider-badge[data-compact='true'] [data-brand='gemini'] .provider-brand-svg,
+.neon-provider-badge[data-compact='true'] [data-brand='deepseek'] .provider-brand-svg {
+  width: 16px;
+  height: 16px;
+}
+.neon-provider-distribution-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 24px;
+  font-size: 14px;
+}
+.neon-provider-distribution-heading > .neon-provider-badge {
+  min-width: 0;
+}
+.neon-provider-distribution-value {
+  white-space: nowrap;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+}
+
+.overview-workspace { container: overview / inline-size; }
+.overview-pair { grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
+.overview-quota-counts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr)); }
+/* Use the actual dashboard width after the rail and inspector take their space. */
+.hub-root .overview-workspace .overview-kpis > .neon-metric-ribbon { grid-template-columns: minmax(0, 1fr); }
+.overview-kpis .neon-metric-heading .neon-metric-label,
+.overview-kpis .neon-metric-note { white-space: normal; overflow-wrap: anywhere; }
+@container overview (24rem <= width < 37rem) {
+  .hub-root .overview-workspace .overview-kpis > .neon-metric-ribbon { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .overview-kpis .neon-metric-cell:last-child { grid-column: span 2; }
+}
+@container overview (37rem <= width < 49rem) {
+  .hub-root .overview-workspace .overview-kpis > .neon-metric-ribbon { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .overview-kpis .neon-metric-cell { grid-column: span 2; }
+  .overview-kpis .neon-metric-cell:nth-child(n+4) { grid-column: span 3; }
+}
+@container overview (width >= 49rem) {
+  .hub-root .overview-workspace .overview-kpis > .neon-metric-ribbon { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+.overview-info-trigger:hover { background: var(--surface-hover); }
+.overview-workspace :is(button:not(.neon-metric-cell), input, summary):focus-visible {
+  outline: 2px solid var(--hub-accent, var(--accent-color));
+  outline-offset: 2px;
+}
+.overview-info {
+  inset: 0;
+  margin: auto;
+  inline-size: min(20rem, calc(100vw - 2rem));
+  max-block-size: calc(100dvh - 2rem);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  box-shadow: 0 6px 22px rgb(0 0 0 / 22%);
+}
+@supports (position-area: bottom span-left) {
+  .overview-info {
+    inset: auto;
+    position-area: bottom span-left;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    margin: 0.25rem 0;
+  }
+}
+.overview-layout {
+  margin: auto;
+  inline-size: min(24rem, calc(100vw - 2rem));
+  max-block-size: calc(100dvh - 2rem);
+  overflow: auto;
+}
+.overview-layout::backdrop { background: rgb(0 0 0 / 42%); }

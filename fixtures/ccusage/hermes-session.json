@@ -1,0 +1,56 @@
+{
+  "sessions": [
+    {
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 0,
+      "inputTokens": 12652,
+      "messageCount": 2,
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 0,
+          "cost": 0,
+          "inputTokens": 12652,
+          "missingPricing": true,
+          "modelName": "gpt-6-sol",
+          "outputTokens": 8
+        }
+      ],
+      "modelsUsed": ["gpt-6-sol"],
+      "outputTokens": 8,
+      "sessionId": "20260923_135400_84e5bc",
+      "totalCost": 0,
+      "totalTokens": 12660
+    },
+    {
+      "cacheCreationTokens": 100,
+      "cacheReadTokens": 50000,
+      "inputTokens": 2000,
+      "messageCount": 12,
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 100,
+          "cacheReadTokens": 50000,
+          "cost": 0.42,
+          "inputTokens": 2000,
+          "modelName": "gpt-5.5",
+          "outputTokens": 1500
+        }
+      ],
+      "modelsUsed": ["gpt-5.5"],
+      "outputTokens": 1500,
+      "sessionId": "20260924_090000_2ab7de",
+      "totalCost": 0.42,
+      "totalTokens": 53600
+    }
+  ],
+  "totals": {
+    "cacheCreationTokens": 100,
+    "cacheReadTokens": 50000,
+    "inputTokens": 14652,
+    "outputTokens": 1508,
+    "totalCost": 0.42,
+    "totalTokens": 66260,
+    "unpricedModels": ["gpt-6-sol"]
+  }
+}

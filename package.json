@@ -1,0 +1,106 @@
+{
+  "name": "ai-usage-hub",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Local-first unified AI usage telemetry for CLIs, agents, providers, models, sessions, and projects.",
+  "keywords": [
+    "ai",
+    "usage",
+    "tokens",
+    "cost-tracking",
+    "local-first",
+    "cli",
+    "claude-code",
+    "codex",
+    "ccusage",
+    "sqlite"
+  ],
+  "type": "module",
+  "license": "MIT",
+  "author": "AI Usage Hub",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/prathamekad/ai-usage-hub-oss.git"
+  },
+  "homepage": "https://github.com/prathamekad/ai-usage-hub-oss#readme",
+  "bugs": {
+    "url": "https://github.com/prathamekad/ai-usage-hub-oss/issues"
+  },
+  "main": ".webpack/main/index.cjs",
+  "bin": {
+    "ai-usage-hub": "./src/cli/index.ts"
+  },
+  "files": [
+    "src/",
+    "scripts/",
+    "assets/",
+    "web-dist/",
+    "forge.config.ts",
+    "webpack.main.config.ts",
+    "webpack.renderer.config.ts",
+    "webpack.rules.ts",
+    "tsconfig.json",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md"
+  ],
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.ts\"",
+    "test:watch": "node --test --watch \"test/**/*.test.ts\"",
+    "collect": "node src/cli/collect.ts",
+    "summary": "node src/cli/summary.ts",
+    "export-compare": "node src/cli/export-compare.ts",
+    "doctor": "node src/cli/index.ts doctor",
+    "oss:check": "node --test test/oss-packaging.test.ts test/cli-doctor.test.ts",
+    "typecheck": "tsc --noEmit",
+    "start": "electron-forge start",
+    "package": "node scripts/package-desktop.mjs",
+    "make": "node scripts/make-desktop.mjs",
+    "sign:release": "node scripts/sign-release.mjs",
+    "verify:package": "node scripts/verify-package.mjs",
+    "perf:desktop": "node scripts/perf-desktop.mjs",
+    "web:build": "node scripts/build-web.mjs",
+    "web": "node scripts/start-web.mjs"
+  },
+  "devDependencies": {
+    "@electron-forge/cli": "^8.0.1",
+    "@electron-forge/maker-squirrel": "^8.0.1",
+    "@electron-forge/maker-zip": "^8.0.1",
+    "@electron-forge/plugin-fuses": "^8.0.1",
+    "@electron-forge/plugin-webpack": "^8.0.1",
+    "@electron-forge/shared-types": "^8.0.1",
+    "@electron/asar": "^3.4.1",
+    "@electron/fuses": "^2.1.3",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource/ibm-plex-sans": "^5.3.0",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.3",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/yauzl": "3.4.0",
+    "@vercel/webpack-asset-relocator-loader": "^1.11.0",
+    "css-loader": "^7.1.5",
+    "electron": "^44.4.5",
+    "lucide-react": "^1.82.0",
+    "node-loader": "^2.1.0",
+    "postcss": "^8.5.33",
+    "postcss-loader": "^8.2.2",
+    "recharts": "^3.11.1",
+    "resedit": "^2.0.3",
+    "style-loader": "^4.0.0",
+    "tailwindcss": "^4.3.5",
+    "ts-loader": "^9.6.2",
+    "typescript": "^5.9.2",
+    "webpack": "^5.111.1"
+  },
+  "dependencies": {
+    "fflate": "0.8.3",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "stream-json": "3.9.0",
+    "yauzl": "3.4.0"
+  }
+}

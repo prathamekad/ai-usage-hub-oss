@@ -1,0 +1,54 @@
+{
+  "daily": [
+    {
+      "cacheCreationTokens": 4000,
+      "cacheReadTokens": 250000,
+      "date": "2026-09-24",
+      "inputTokens": 120,
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 4000,
+          "cacheReadTokens": 250000,
+          "cost": 3.5,
+          "inputTokens": 120,
+          "modelName": "claude-sonnet-4-5",
+          "outputTokens": 9000
+        }
+      ],
+      "modelsUsed": ["claude-sonnet-4-5"],
+      "outputTokens": 9000,
+      "totalCost": 3.5,
+      "totalTokens": 263120
+    },
+    {
+      "cacheCreationTokens": 0,
+      "cacheReadTokens": 0,
+      "date": "2026-09-25",
+      "inputTokens": 500,
+      "modelBreakdowns": [
+        {
+          "cacheCreationTokens": 0,
+          "cacheReadTokens": 0,
+          "cost": 0,
+          "inputTokens": 500,
+          "missingPricing": true,
+          "modelName": "claude-opus-5-5",
+          "outputTokens": 100
+        }
+      ],
+      "modelsUsed": ["claude-opus-5-5"],
+      "outputTokens": 100,
+      "totalCost": 0,
+      "totalTokens": 600
+    }
+  ],
+  "totals": {
+    "cacheCreationTokens": 4000,
+    "cacheReadTokens": 250000,
+    "inputTokens": 620,
+    "outputTokens": 9100,
+    "totalCost": 3.5,
+    "totalTokens": 263720,
+    "unpricedModels": ["claude-opus-5-5"]
+  }
+}

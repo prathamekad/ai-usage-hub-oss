@@ -1,0 +1,34 @@
+# Generated dependencies, native artifacts and isolated test runs
+/node_modules/
+/.webpack/
+/out/
+/dist/
+/web-dist/
+/check-target-m7/
+/check-user/
+/demo-bench/
+/demo-home/
+/temp/
+/v3-native/.toolchain/
+/v3-native/frontend-dist/
+/v3-native/src-tauri/target/
+/v3-native/src-tauri/gen/
+/batch13-frontend-inventory.json
+/batch9-fixture-inventory.json
+/patch-file-hashes.json
+/protected-recheck.json
+
+# Runtime data, build/test output and local configuration
+*.log
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.exe
+*.pfx
+*.p12
+.env
+.env.*
+__pycache__/

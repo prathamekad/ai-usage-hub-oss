@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-close-live-monitor"
+description = "Enables the close_live_monitor command without any pre-configured scope."
+commands.allow = ["close_live_monitor"]
+
+[[permission]]
+identifier = "deny-close-live-monitor"
+description = "Denies the close_live_monitor command without any pre-configured scope."
+commands.deny = ["close_live_monitor"]

@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {known,unknown,notProvided,notApplicable} from './src/domain/availability.ts';
+import {tokenCounts} from './src/domain/tokens.ts';
+import {normalizeTokensToExclusive,normalizeObservationSliceToExclusive,computeTokenReconciliationDelta} from './src/desktop/shared/token-semantics.ts';
+const k=known;
+const complete=(fields={})=>tokenCounts({input:k(100),output:k(20),reasoning:k(5),cacheRead:k(0),cacheWrite:k(0),total:k(120),...fields});
+test('AC-004 original contradictory inclusive output is not known zero',()=>{const raw=complete({reasoning:k(35)});const v=normalizeTokensToExclusive('t3code-grok-usage','t3code',raw);assert.equal(v.tokens.output.state,'unknown');assert.equal(v.tokens.reasoning.state,'unknown');assert.equal(v.tokens.total.value,120);assert.equal(raw.reasoning.value,35);assert.equal(computeTokenReconciliationDelta(v.tokens),null);});
+test('unknown inclusive subset cannot be advertised as measured visible output',()=>{const raw=complete({reasoning:unknown()});const v=normalizeTokensToExclusive('ccusage','codex',raw);assert.equal(v.tokens.output.state,'unknown');assert.equal(computeTokenReconciliationDelta(v.tokens),null);});
+test('missing inclusive subset stays unknown in observation projection',()=>{const raw=complete({reasoning:notProvided()});const s={sourceId:'ccusage',agent:'codex',tokens:raw};assert.equal(normalizeObservationSliceToExclusive(s).tokens.output.state,'unknown');});
+test('known inclusive output equal to known subset is legitimate zero',()=>{const v=normalizeTokensToExclusive('ccusage','codex',complete({reasoning:k(20)}));assert.equal(v.tokens.output.value,0);assert.equal(computeTokenReconciliationDelta(v.tokens),0);});
+test('valid inclusive cache and reasoning split conserves total',()=>{const v=normalizeTokensToExclusive('t3code-antigravity','t3code',complete({cacheRead:k(75),reasoning:k(10)}));assert.equal(v.tokens.input.value,25);assert.equal(v.tokens.output.value,10);assert.equal(computeTokenReconciliationDelta(v.tokens),0);});
+test('contradictory inclusive cache invalidates both normalized cache and input',()=>{const raw=complete({cacheRead:k(101)});const v=normalizeTokensToExclusive('t3code-antigravity','t3code',raw);assert.equal(v.tokens.input.state,'unknown');assert.equal(v.tokens.cacheRead.state,'unknown');assert.equal(raw.cacheRead.value,101);});
+test('unknown exclusive component prevents exact residual',()=>{assert.equal(computeTokenReconciliationDelta(complete({reasoning:unknown()})),null);});
+test('not-provided component prevents exact residual absent a source-specific zero contract',()=>{assert.equal(computeTokenReconciliationDelta(complete({reasoning:notProvided()})),null);});
+test('not-applicable subset is distinct from unknown and allows exclusive subtraction',()=>{const v=normalizeTokensToExclusive('ccusage','codex',complete({reasoning:notApplicable()}));assert.equal(v.tokens.output.value,20);assert.equal(computeTokenReconciliationDelta(v.tokens),0);});
+test('exclusive source is unchanged',()=>{const raw=complete();assert.equal(normalizeTokensToExclusive('hermes-statedb','hermes',raw).tokens,raw);});
+test('known residual is arithmetic rather than silently corrected',()=>{assert.equal(computeTokenReconciliationDelta(complete({reasoning:k(0),total:k(119)})),-1);});

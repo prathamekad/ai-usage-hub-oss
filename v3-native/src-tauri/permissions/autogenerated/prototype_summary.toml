@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-prototype-summary"
+description = "Enables the prototype_summary command without any pre-configured scope."
+commands.allow = ["prototype_summary"]
+
+[[permission]]
+identifier = "deny-prototype-summary"
+description = "Denies the prototype_summary command without any pre-configured scope."
+commands.deny = ["prototype_summary"]

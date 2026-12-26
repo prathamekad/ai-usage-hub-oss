@@ -1,0 +1,14 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {counterChange,updateLedger,ledgerRows} from './hermes-ledger.mjs';
+const stamp=s=>Date.parse(s);const sec=s=>stamp(s)/1000;
+const row=(n,over={})=>({key:'k',model:'Astra',task:'',first:sec('2026-12-01T00:00:00Z'),last:sec('2026-12-01T01:00:00Z'),counters:[n,0,0,0,0],...over});
+test('baseline never backfills historical usage, same-day increments are dated, duplicates are not counted',()=>{const db=':memory:';const p={...row(100),active:1,observedAt:stamp('2026-12-01T01:01:00Z')};assert.equal(counterChange(null,row(100),p.observedAt).kind,'baseline');assert.equal(counterChange(p,row(100),p.observedAt).kind,'unchanged');const change=counterChange(p,row(120,{last:sec('2026-12-01T02:00:00Z')}),stamp('2026-12-01T02:01:00Z'));assert.deepEqual(change,{kind:'increase',delta:[20,0,0,0,0],day:'2026-12-01'});});
+test('cross-midnight intervals remain unallocated; resets never count as new usage',()=>{const p={...row(100),active:1,observedAt:stamp('2026-12-01T18:00:00Z')};assert.equal(counterChange(p,row(120,{last:sec('2026-12-01T20:00:00Z')}),stamp('2026-12-01T20:01:00Z')).day,null);assert.equal(counterChange(p,row(20),p.observedAt).kind,'reset');assert.equal(counterChange({...p,active:0},row(120),p.observedAt).kind,'baseline');});
+test('persistent ledger is idempotent and keeps auxiliary lane separate',async()=>{const fs=await import('node:fs');const path=await import('node:path');const dir=fs.mkdtempSync(path.join(process.cwd(),'v3-native','.toolchain','ledger-test-'));try{const f=path.join(dir,'test.sqlite');const t=stamp('2026-12-01T01:01:00Z');assert.equal(updateLedger(f,[row(100)],t).baseline,1);const later=stamp('2026-12-01T02:01:00Z');const a=row(120,{last:sec('2026-12-01T02:00:00Z')});const aux=row(500,{key:'aux',task:'approval'});let r=updateLedger(f,[a,aux],later);assert.equal(r.totals.primary,20);assert.equal(r.totals.auxiliary,0);assert.equal(r.auxiliary.approval.tokens,500);r=updateLedger(f,[a,aux],later+1000);assert.equal(r.increases,0);assert.equal(r.totals.primary,20);updateLedger(f,[],later+2000,'Asia/Kolkata',{complete:true});assert.equal(updateLedger(f,[a],later+3000).baseline,1);}finally{fs.rmSync(dir,{recursive:true,force:true});}});
+
+test('new model counters after a prior complete capture count once; historical or returning keys stay baseline',()=>{
+ const prior=stamp('2026-12-01T00:01:00Z'),now=stamp('2026-12-01T01:01:00Z');
+ const a=row(55,{first:sec('2026-12-01T00:02:00Z')});
+ assert.deepEqual(counterChange(null,a,now,'Asia/Kolkata',prior),{kind:'increase',delta:[55,0,0,0,0],day:'2026-12-01'});
+ assert.equal(counterChange(null,row(55),now,'Asia/Kolkata',prior).kind,'baseline');
+ assert.equal(counterChange({...a,active:0,observedAt:prior},a,now,'Asia/Kolkata',prior).kind,'baseline');
+});

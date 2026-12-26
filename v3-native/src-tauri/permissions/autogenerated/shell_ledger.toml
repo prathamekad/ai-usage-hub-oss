@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-shell-ledger"
+description = "Enables the shell_ledger command without any pre-configured scope."
+commands.allow = ["shell_ledger"]
+
+[[permission]]
+identifier = "deny-shell-ledger"
+description = "Denies the shell_ledger command without any pre-configured scope."
+commands.deny = ["shell_ledger"]
