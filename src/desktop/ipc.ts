@@ -173,7 +173,9 @@ export interface TrustedSenderPolicy {
  * packaged build, so both forms are normalised to a URL before any comparison.
  */
 export const toEntryUrl = (entry: string): string =>
-  /^[a-zA-Z]:[\\/]/.test(entry) || entry.startsWith('\\\\') ? pathToFileURL(entry).href : entry;
+  /^[a-zA-Z]:[\\/]/.test(entry) || entry.startsWith('\\\\') || entry.startsWith('/')
+    ? pathToFileURL(entry).href
+    : entry;
 
 /**
  * Frame URLs that may send privileged IPC. A packaged build trusts only its own
