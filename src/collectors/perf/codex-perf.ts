@@ -140,9 +140,10 @@ const walkJsonlFiles = (rootDir: string, onFailure: () => void, history: false |
 
 const safeProjectLabel = (cwd: unknown, homeDir: string): string | null => {
   if (typeof cwd !== 'string' || !cwd.trim()) return null;
-  const resolved = path.resolve(cwd);
-  if (resolved.toLowerCase() === path.resolve(homeDir).toLowerCase()) return null;
-  const base = path.basename(resolved);
+  const normalized = cwd.trim().replace(/\\/g, '/').replace(/\/+$/, '');
+  const normalizedHome = homeDir.trim().replace(/\\/g, '/').replace(/\/+$/, '');
+  if (normalized.toLowerCase() === normalizedHome.toLowerCase()) return null;
+  const base = path.posix.basename(normalized);
   return base && base.length <= 120 ? base : null;
 };
 

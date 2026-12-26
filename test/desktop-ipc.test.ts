@@ -73,8 +73,16 @@ test('IPC errors are sanitized and never include environment contents', () => {
 });
 
 const DEV_ENTRY = 'http://localhost:3000/main_window/index.html';
-const PACKAGED_ENTRY =
-  'C:/Users/example/Desktop/AI-Usage-Hub/app/out/AI Usage Hub-win32-x64/resources/app/.webpack/renderer/main_window/index.html';
+const PACKAGED_ROOT = process.platform === 'win32'
+  ? 'C:/Users/example/Desktop/AI-Usage-Hub/app/out/AI Usage Hub-win32-x64/resources/app/.webpack/renderer'
+  : '/Users/example/Desktop/AI-Usage-Hub/app/out/AI Usage Hub-darwin-arm64/resources/app/.webpack/renderer';
+const PACKAGED_ENTRY = `${PACKAGED_ROOT}/main_window/index.html`;
+const PACKAGED_FRAME_URL = process.platform === 'win32'
+  ? 'file:///C:/Users/example/Desktop/AI-Usage-Hub/app/out/AI%20Usage%20Hub-win32-x64/resources/app/.webpack/renderer/main_window/index.html'
+  : 'file:///Users/example/Desktop/AI-Usage-Hub/app/out/AI%20Usage%20Hub-darwin-arm64/resources/app/.webpack/renderer/main_window/index.html';
+const PACKAGED_CREDENTIAL_URL = process.platform === 'win32'
+  ? 'file:///C:/Users/example/Desktop/AI-Usage-Hub/app/out/AI%20Usage%20Hub-win32-x64/resources/app/.webpack/renderer/credential_window/index.html'
+  : 'file:///Users/example/Desktop/AI-Usage-Hub/app/out/AI%20Usage%20Hub-darwin-arm64/resources/app/.webpack/renderer/credential_window/index.html';
 const TRUSTED_ID = 7;
 
 const trustedPolicy = (overrides: Partial<TrustedSenderPolicy> = {}): TrustedSenderPolicy => ({
@@ -147,7 +155,7 @@ test('only the application window main frame is a trusted IPC sender', () => {
   assert.equal(isTrustedIpcSender(senderEvent(), trustedPolicy({ webContentsId: undefined })), false);
   // packaged builds load the bundled file: document and receive a filesystem path constant
   const packaged = trustedPolicy({ entryUrl: PACKAGED_ENTRY });
-  const packagedFrame = `file:///C:/Users/example/Desktop/AI-Usage-Hub/app/out/AI%20Usage%20Hub-win32-x64/resources/app/.webpack/renderer/main_window/index.html`;
+  const packagedFrame = PACKAGED_FRAME_URL;
   assert.equal(isTrustedIpcSender(senderEvent({ frameUrl: packagedFrame }), packaged), true);
   assert.equal(isTrustedIpcSender(senderEvent({ frameUrl: DEV_ENTRY }), packaged), false);
   assert.equal(isTrustedIpcSender(senderEvent({ frameUrl: packagedFrame }), trustedPolicy()), false);
@@ -158,7 +166,7 @@ test('the packaged entry constant is normalised from a filesystem path to a file
   const normalised = toEntryUrl(PACKAGED_ENTRY);
   assert.equal(normalised.startsWith('file:///'), true);
   assert.equal(normalised.endsWith('main_window/index.html'), true);
-  const packagedFrame = `file:///C:/Users/example/Desktop/AI-Usage-Hub/app/out/AI%20Usage%20Hub-win32-x64/resources/app/.webpack/renderer/main_window/index.html`;
+  const packagedFrame = PACKAGED_FRAME_URL;
   assert.equal(isTrustedSenderFrameUrl(packagedFrame, PACKAGED_ENTRY), true);
   assert.equal(
     isTrustedSenderFrameUrl('file:///C:/Windows/win.ini', PACKAGED_ENTRY),
@@ -167,7 +175,7 @@ test('the packaged entry constant is normalised from a filesystem path to a file
   );
   assert.equal(
     isTrustedSenderFrameUrl(
-      'file:///C:/Users/example/Desktop/AI-Usage-Hub/app/out/AI%20Usage%20Hub-win32-x64/resources/app/.webpack/renderer/credential_window/index.html',
+      PACKAGED_CREDENTIAL_URL,
       PACKAGED_ENTRY,
     ),
     false,

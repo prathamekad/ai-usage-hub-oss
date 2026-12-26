@@ -141,8 +141,11 @@ test('the child process inherits the environment plus a HERMES_HOME covering dis
 
   assert.ok(observed.length > 0);
   const homes = resolveHermesHomes();
+  const pathValue = (e: NodeJS.ProcessEnv): string | undefined =>
+    Object.entries(e).find(([k]) => k.toLowerCase() === 'path')?.[1];
+  const expectedPath = pathValue(process.env);
   for (const env of observed) {
-    assert.equal(env['PATH'], process.env['PATH'], 'the ambient environment is preserved for the child process');
+    assert.equal(pathValue(env), expectedPath, 'the ambient environment is preserved for the child process');
     if (homes.length > 0) {
       assert.ok(env['HERMES_HOME'] !== undefined, 'discovered Hermes installs are exported to ccusage');
       for (const home of homes) {

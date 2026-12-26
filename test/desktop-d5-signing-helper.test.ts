@@ -150,14 +150,16 @@ const assertSanitizedFailure = (result: HarnessResult, secret: string): void => 
 const removalAttempts = (result: HarnessResult): string[] =>
   result.events.filter((event) => event.startsWith('remove:')).map((event) => event.slice('remove:'.length));
 
-test('normal signing failure attempts cleanup for every imported candidate', async () => {
+const winOnly = { skip: process.platform !== 'win32' && 'Windows PowerShell signing helper requires win32' };
+
+test('normal signing failure attempts cleanup for every imported candidate', winOnly, async () => {
   const secret = 'synthetic-cleanup-value';
   const result = await runHarness('normal-signing-failure', secret);
   assertSanitizedFailure(result, secret);
   assert.deepEqual(removalAttempts(result), [A, B, C]);
 });
 
-test('partial import is discovered and cleaned even when import throws', async () => {
+test('partial import is discovered and cleaned even when import throws', winOnly, async () => {
   const secret = 'synthetic-partial-import-value';
   const result = await runHarness('partial-import', secret);
   assertSanitizedFailure(result, secret);
@@ -165,7 +167,7 @@ test('partial import is discovered and cleaned even when import throws', async (
   assert.equal(result.finalStore.includes(A), false);
 });
 
-test('a first cleanup failure does not prevent later cleanup attempts', async () => {
+test('a first cleanup failure does not prevent later cleanup attempts', winOnly, async () => {
   const secret = 'synthetic-first-cleanup-failure';
   const result = await runHarness('first-cleanup-fails', secret);
   assertSanitizedFailure(result, secret);
@@ -175,7 +177,7 @@ test('a first cleanup failure does not prevent later cleanup attempts', async ()
   assert.equal(result.finalStore.includes(C), false);
 });
 
-test('multiple cleanup failures still attempt every candidate and emit one fixed failure', async () => {
+test('multiple cleanup failures still attempt every candidate and emit one fixed failure', winOnly, async () => {
   const secret = 'synthetic-multiple-cleanup-failures';
   const result = await runHarness('multiple-cleanup-failures', secret);
   assertSanitizedFailure(result, secret);
@@ -183,7 +185,7 @@ test('multiple cleanup failures still attempt every candidate and emit one fixed
   assert.equal((result.stderr.match(/AI Usage Hub release signing failed\./g) ?? []).length, 1);
 });
 
-test('cleanup still attempts every candidate when post-import discovery fails', async () => {
+test('cleanup still attempts every candidate when post-import discovery fails', winOnly, async () => {
   const secret = 'synthetic-cleanup-discovery-failure';
   const result = await runHarness('cleanup-presence-probe-fails', secret);
   assertSanitizedFailure(result, secret);
@@ -191,7 +193,7 @@ test('cleanup still attempts every candidate when post-import discovery fails', 
   assert.deepEqual(result.finalStore, []);
 });
 
-test('a pre-existing candidate is never imported or removed', async () => {
+test('a pre-existing candidate is never imported or removed', winOnly, async () => {
   const secret = 'synthetic-pre-existing-value';
   const result = await runHarness('pre-existing', secret);
   assertSanitizedFailure(result, secret);
@@ -200,7 +202,7 @@ test('a pre-existing candidate is never imported or removed', async () => {
   assert.equal(result.finalStore.includes(A), true);
 });
 
-test('an import with no store mutation removes nothing unrelated', async () => {
+test('an import with no store mutation removes nothing unrelated', winOnly, async () => {
   const secret = 'synthetic-no-import-value';
   const result = await runHarness('no-import', secret);
   assertSanitizedFailure(result, secret);
@@ -213,7 +215,7 @@ for (const [name, secret] of [
   ['ASCII marker', 'AIUH_SYNTHETIC_SIGN_PASSWORD_DO_NOT_USE'],
   ['whitespace-only', '   '],
 ] as const) {
-  test(`actual Windows PowerShell stdin round-trip preserves ${name}`, async () => {
+  test(`actual Windows PowerShell stdin round-trip preserves ${name}`, winOnly, async () => {
     const result = await runHarness('stdin-round-trip', secret);
     assert.equal(result.code, 0);
     assert.equal(result.publicError, undefined);
