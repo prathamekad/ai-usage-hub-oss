@@ -13,4 +13,6 @@ First public version.
 - Local web dashboard (Windows x64).
 - MIT license, contributor and security policies.
 - CI on Linux, macOS and Windows, and a tag-driven release archive with SHA-256 checksums.
+- Tauri live mode collects Kiro credits and Claude Code, Cursor, OpenCode and Cline/Roo Code usage, and runs from a self-contained folder.
+- Kiro credits have their own lane in Overview and Usage, and appear in Models and the Inspector.
 - Public branding overlay for the Tauri app (not yet buildable, see the README).

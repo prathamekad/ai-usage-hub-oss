@@ -3,6 +3,7 @@ import type { DesktopCurrency, DisplayDensity } from '../../shared/protocol.ts';
 import type { ExchangeRateProvenance } from '../../shared/currency.ts';
 import type {
   AgentAnalyticsItem,
+  AggregatedTokenTotals,
   CollectorStatusItem,
   ModelAnalyticsItem,
   ProjectAnalyticsItem,
@@ -21,6 +22,16 @@ export type InspectedItem =
   | { readonly type: 'session'; readonly data: SessionAnalyticsItem }
   | { readonly type: 'collector'; readonly data: CollectorStatusItem }
   | { readonly type: 'api_account'; readonly data: ApiAccountStatus };
+
+function CreditsRow({ credits, muted }: { readonly credits: AggregatedTokenTotals['credits']; readonly muted: string }) {
+  const text = formatCredits(credits);
+  return text === null ? null : (
+    <div className="flex justify-between">
+      <span style={{ color: muted }}>Recorded Credits</span>
+      <span className="font-semibold">{text}</span>
+    </div>
+  );
+}
 
 export function InspectorDrawer({
   item,
@@ -139,6 +150,7 @@ export function InspectorDrawer({
                     {item.data.apiEquivUsd !== null ? formatMoney(item.data.apiEquivUsd, currency, 2, currencyProvenance) : 'Pricing Unknown'}
                   </span>
                 </div>
+                <CreditsRow credits={item.data.tokens.credits} muted={t.textMuted} />
                 {item.data.pricingSource && (
                   <div style={{ color: t.textMuted }} className="text-[10px] pt-1">
                     Source: {item.data.pricingSource} ({item.data.pricingDate ?? 'pinned'})
@@ -174,6 +186,7 @@ export function InspectorDrawer({
                     {item.data.apiEquivUsd !== null ? formatMoney(item.data.apiEquivUsd, currency, 2, currencyProvenance) : 'Partial / Unknown'}
                   </span>
                 </div>
+                <CreditsRow credits={item.data.tokens.credits} muted={t.textMuted} />
               </div>
               <TokenSplitBar metrics={item.data.tokens} isDark={isDark} density={density} narrowLegend />
             </>
@@ -203,12 +216,7 @@ export function InspectorDrawer({
                     {item.data.apiEquivUsd !== null ? formatMoney(item.data.apiEquivUsd, currency, 2, currencyProvenance) : 'Unknown'}
                   </span>
                 </div>
-                {item.data.tokens.credits.state === 'known' && (
-                  <div className="flex justify-between">
-                    <span style={{ color: t.textMuted }}>Recorded Credits</span>
-                    <span className="font-semibold">{formatCredits(item.data.tokens.credits)}</span>
-                  </div>
-                )}
+                <CreditsRow credits={item.data.tokens.credits} muted={t.textMuted} />
               </div>
               <TokenSplitBar metrics={item.data.tokens} isDark={isDark} density={density} narrowLegend />
             </>

@@ -1,5 +1,5 @@
 /**
- * Canonical catalog of all 19 registered production collectors.
+ * Canonical catalog of all 25 registered production collectors.
  *
  * Mirrors `src/application/collector-registry.ts` without importing Node or
  * collector modules into the renderer bundle. Each collector stays bound to its
@@ -78,6 +78,51 @@ export const PRODUCTION_COLLECTORS_CATALOG: readonly CollectorCatalogEntry[] = [
     networkRequired: false,
   },
   {
+    id: 'claude-code-local',
+    name: 'Claude Code Logs',
+    lane: 'local_history',
+    target: 'Claude Code',
+    mechanism: 'Streamed JSONL (~/.claude/projects)',
+    description: 'Reads token counters from local Claude Code session logs when ccusage is not the selected source.',
+    networkRequired: false,
+  },
+  {
+    id: 'cursor-local',
+    name: 'Cursor State DB',
+    lane: 'local_history',
+    target: 'Cursor',
+    mechanism: 'Read-only SQLite (state.vscdb)',
+    description: 'Reads token counters Cursor recorded per message; messages without counters are reported, not estimated.',
+    networkRequired: false,
+  },
+  {
+    id: 'kiro-local',
+    name: 'Kiro Sessions',
+    lane: 'local_history',
+    target: 'Kiro CLI & IDE',
+    mechanism: 'Streamed JSONL (~/.kiro/sessions)',
+    description: 'Reads per-turn credits, models and timestamps. Kiro records no token counters; credits are never converted to USD.',
+    networkRequired: false,
+  },
+  {
+    id: 'opencode-local',
+    name: 'OpenCode Storage',
+    lane: 'local_history',
+    target: 'OpenCode',
+    mechanism: 'Read-only SQLite & JSON storage',
+    description: 'Reads assistant message token counters and recorded cost estimates.',
+    networkRequired: false,
+  },
+  {
+    id: 'cline-local',
+    name: 'Cline & Roo Code Tasks',
+    lane: 'local_history',
+    target: 'Cline / Roo Code',
+    mechanism: 'Local task history JSON',
+    description: 'Reads per-request token counters from extension task histories.',
+    networkRequired: false,
+  },
+  {
     id: 'antigravity-quota-statusline',
     name: 'Antigravity CLI Quota Bridge',
     lane: 'quota',
@@ -104,6 +149,15 @@ export const PRODUCTION_COLLECTORS_CATALOG: readonly CollectorCatalogEntry[] = [
     description: 'Collects calendar-month and rolling credit quota allowance and remaining balance.',
     credentialName: BAI_CRED,
     networkRequired: true,
+  },
+  {
+    id: 'kiro-credits',
+    name: 'Kiro Observed Credits',
+    lane: 'quota',
+    target: 'Kiro CLI & IDE',
+    mechanism: 'Streamed JSONL (~/.kiro/sessions)',
+    description: 'Totals the credits recorded on this machine. The plan allowance and remaining balance are not stored locally.',
+    networkRequired: false,
   },
   {
     id: 'chatgpt-subscription',

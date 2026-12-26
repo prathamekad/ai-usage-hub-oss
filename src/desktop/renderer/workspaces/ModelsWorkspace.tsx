@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { AlertTriangle, Check, RefreshCw } from 'lucide-react';
 import { compactCountField } from '../../shared/common.ts';
-import type { NeonViewModel } from '../../shared/neon-adapter.ts';
-import { formatMoney, formatSystemStamp } from '../../shared/neon-adapter.ts';
+import type { ModelAnalyticsItem, NeonViewModel } from '../../shared/neon-adapter.ts';
+import { formatCredits, formatMoney, formatSystemStamp } from '../../shared/neon-adapter.ts';
 import type { DisplayDensity, ManualModelPriceOverride, ModelPricingSnapshot } from '../../shared/protocol.ts';
 import type { InspectedItem } from '../neon/InspectorDrawer.tsx';
 import { DataTable, Panel, ProvenanceBadge, ProviderBadge, TokenSplitBar } from '../neon/primitives.tsx';
@@ -367,6 +367,15 @@ export function ModelsWorkspace({
               sortValue: (r) => r.tokens.reasoning.state === 'known' ? r.tokens.reasoning.value : -1,
               render: (r) => compactCountField(r.tokens.reasoning).text,
             },
+            ...(vm.models.some((m) => m.tokens.credits.state === 'known')
+              ? [{
+                  key: 'credits',
+                  label: 'Credits',
+                  align: 'right' as const,
+                  sortValue: (r: ModelAnalyticsItem) => (r.tokens.credits.state === 'known' ? r.tokens.credits.value : -1),
+                  render: (r: ModelAnalyticsItem) => formatCredits(r.tokens.credits) ?? '—',
+                }]
+              : []),
             {
               key: 'cacheHitRatio',
               label: 'Cache Hit',

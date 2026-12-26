@@ -21,10 +21,12 @@ const hook = registerHooks({ load(url, context, nextLoad) {
     compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext },
   }).outputText };
 } });
-const [{ OverviewWorkspace, LocalDaySummary }, { ModelsWorkspace }, { CostWorkspace }] = await Promise.all([
+const [{ OverviewWorkspace, LocalDaySummary }, { ModelsWorkspace }, { CostWorkspace }, { UsageWorkspace }, { InspectorDrawer }] = await Promise.all([
   import('../src/desktop/renderer/workspaces/OverviewWorkspace.tsx'),
   import('../src/desktop/renderer/workspaces/ModelsWorkspace.tsx'),
   import('../src/desktop/renderer/workspaces/CostWorkspace.tsx'),
+  import('../src/desktop/renderer/workspaces/UsageWorkspace.tsx'),
+  import('../src/desktop/renderer/neon/InspectorDrawer.tsx'),
 ]).finally(() => hook.deregister());
 
 const range = { from: '2026-09-22', to: '2026-09-28' };
@@ -187,6 +189,22 @@ test('Kiro credit-only rows render as credits, never as blank or $0.00', () => {
   assert.equal(vm.totals.actualCostUsd.state, 'not_provided');
 
   const html = renderOverview({ snapshot });
-  assert.equal([...html.matchAll(/135\.4 credits/g)].length, 2, 'agent list and recent sessions');
+  assert.equal([...html.matchAll(/135\.4 credits/g)].length, 3, 'credits lane, agent list and recent sessions');
   assert.doesNotMatch(html, /\$0\.00/);
+
+  const props = { vm, isDark: false, density: 'comfortable', onInspect: () => {} } as const;
+  const usage = renderToStaticMarkup(createElement(UsageWorkspace, {
+    ...props, snapshot, chatGptActivity: null, t3CodeGrok: null, desktopCapabilitiesAvailable: false,
+  }));
+  const models = renderToStaticMarkup(createElement(ModelsWorkspace, {
+    ...props, modelPricing: null, offline: true, desktopCapabilitiesAvailable: false,
+  }));
+  const inspected = renderToStaticMarkup(createElement(InspectorDrawer, {
+    item: { type: 'model', data: vm.models[0]! }, isDark: false, density: 'comfortable', currency: 'INR', onClose: () => {},
+  }));
+  assert.match(usage, /aria-label="Kiro credits".*135\.4 credits.*Not converted to money/);
+  assert.match(models, />Credits<.*135\.4 credits/);
+  assert.match(inspected, /Recorded Credits<\/span><span[^>]*>135\.4 credits/);
+  for (const page of [usage, models, inspected]) assert.doesNotMatch(page, /[$₹]\s?135/);
+  assert.doesNotMatch(renderOverview(), /Kiro credits/, 'no lane without recorded credits');
 });

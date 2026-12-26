@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, Database, Filter, RotateCcw } from 'lucide-react';
 import { compactCountField } from '../../shared/common.ts';
 import type { Metric } from '../../shared/common.ts';
+import { formatCredits } from '../../shared/neon-adapter.ts';
 import type { DisplayDensity } from '../../shared/protocol.ts';
 import { resolveProviderBrand, type ProviderBrandId } from '../../shared/provider-brand.ts';
 import { ProviderLogo } from '../components/ProviderLogo.tsx';
@@ -251,6 +252,24 @@ export function MetricRibbon({
         );
       })}
     </div>
+  );
+}
+
+/** Credits are a separate unit, so they get their own lane instead of a cell beside token or currency totals. */
+export function CreditsLane({ credits, isDark }: { readonly credits: Metric<number>; readonly isDark: boolean }) {
+  const text = formatCredits(credits);
+  if (text === null) return null;
+  const t = getTheme(isDark);
+  return (
+    <section
+      aria-label="Kiro credits"
+      style={{ backgroundColor: t.surface, borderColor: t.border, color: t.textSecondary }}
+      className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-[6px] border px-4 py-2.5 text-xs"
+    >
+      <span className="text-[10.5px] font-medium uppercase tracking-[0.06em]">Kiro credits</span>
+      <span style={{ color: t.textPrimary }} className="font-mono text-sm font-semibold tabular-nums">{text}</span>
+      <span>Not converted to money and not included in token or cost totals.</span>
+    </section>
   );
 }
 

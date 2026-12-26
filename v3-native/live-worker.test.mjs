@@ -21,6 +21,7 @@ function fixture(t) {
   t.after(() => rmSync(root, {recursive:true, force:true}));
   const home = path.join(root, 'home');
   const local = path.join(home, 'AppData', 'Local');
+  const roaming = path.join(home, 'AppData', 'Roaming');
   const data = path.join(root, 'data');
   mkdirSync(local, {recursive:true});
   mkdirSync(data);
@@ -30,9 +31,15 @@ function fixture(t) {
       reads.push(...['.codex/sessions','.codex/archived_sessions','.gemini/antigravity/conversations','.t3/userdata','.hermes'].map(rel=>path.join(home,rel)),
         path.join(local,'hermes'));
     }
+    if (request?.op==='refresh') {
+      const storage = path.join(roaming,'Cursor','User','globalStorage','state.vscdb');
+      reads.push(...['.kiro/sessions','.claude/projects','.local/share/opencode'].map(rel=>path.join(home,rel)),
+        storage,`${storage}-wal`,`${storage}-journal`,
+        path.join(roaming,'Code','User','globalStorage','saoudrizwan.claude-dev','tasks'));
+    }
     return spawnSync(process.execPath, ['--permission','--no-warnings',...reads.map(p=>`--allow-fs-read=${p}`),
       `--allow-fs-write=${data}`,entry,data], {
-    env: {HOME:home, USERPROFILE:home, LOCALAPPDATA:local, TEMP:root, TMP:root,
+    env: {HOME:home, USERPROFILE:home, LOCALAPPDATA:local, APPDATA:roaming, TEMP:root, TMP:root,
       SystemRoot:process.env.SystemRoot, WINDIR:process.env.WINDIR},
     input: typeof request === 'string' ? request : JSON.stringify(request), encoding:'utf8',
     timeout:30_000, maxBuffer:64 * 1024 * 1024, windowsHide:true,
@@ -44,7 +51,7 @@ function fixture(t) {
     assert.equal(result.stderr, '');
     return JSON.parse(result.stdout);
   };
-  return {home, local, data, ask, run};
+  return {home, local, roaming, data, ask, run};
 }
 
 test('settings patch and next process agree on live cadence', t => {
@@ -381,6 +388,66 @@ test('Codex keeps measured usage separate from performance and does not double-c
     assert.equal(ask({op:'refresh'}).report.find(row=>row.collector==='codex-usage')?.status,'ok');
     assert.deepEqual(ask({op:'snapshot',from:'2026-01-20',to:'2026-01-20'}).localUsage.byModel.map(r=>r.tokens.total.value),[70]);
   }
+});
+
+const write = (file, content) => {
+  mkdirSync(path.dirname(file),{recursive:true});
+  writeFileSync(file,content);
+};
+
+test('Kiro sessions report credits in their own lane without tokens, USD or sign-in access', t => {
+  const {home,local,ask} = fixture(t);
+  const session = path.join(home,'.kiro','sessions','synthetic-workspace','sess_1');
+  const turn = (executionId,usage)=>JSON.stringify({timestamp:'2026-01-20T12:00:00.000Z',payload:{type:'usage_summary',executionId,
+    promptTurnSummaries:[{unit:'credit',usage}]}});
+  write(path.join(session,'session.json'),JSON.stringify({modelId:'claude-sonnet-4.5',workspacePaths:['C:\\Synthetic\\kiro']}));
+  write(path.join(session,'messages.jsonl'),[turn('e1',1.25),turn('e2',2.5)].join('\n'));
+  // Present but never granted: reading it would fail the refresh.
+  write(path.join(local,'kiro-cli','data.sqlite3'),'synthetic-sign-in-state');
+  for (let i=0;i<2;i++) {
+    const {report} = ask({op:'refresh'});
+    for (const id of ['kiro-local','kiro-credits']) assert.equal(report.find(r=>r.collector===id)?.status,'ok',id);
+    const snapshot = ask({op:'snapshot',from:'2026-01-20',to:'2026-01-20'});
+    const [row] = snapshot.localUsage.byModel;
+    assert.deepEqual([row.label,row.credits],['claude-sonnet-4.5',{state:'known',value:3.75}]);
+    assert.deepEqual([row.tokens.total.state,row.actualCostUsd.state,row.estimatedCostUsd.state],Array(3).fill('not_provided'));
+    const quota = snapshot.providerState.quotas.find(q=>q.sourceId==='kiro-credits');
+    assert.deepEqual([quota.unit,quota.consumed],['credits',{state:'known',value:3.75}]);
+    assert.doesNotMatch(JSON.stringify(snapshot),/synthetic-sign-in-state/);
+  }
+});
+
+test('Claude Code, Cursor, OpenCode and Cline histories are read under the host grants', t => {
+  const {home,roaming,ask} = fixture(t);
+  const at = '2026-01-20T12:00:00.000Z', ms = Date.parse(at);
+  write(path.join(home,'.claude','projects','synthetic','s1.jsonl'),JSON.stringify({type:'assistant',sessionId:'s1',timestamp:at,requestId:'r1',
+    message:{id:'m1',model:'claude-test',role:'assistant',usage:{input_tokens:10,output_tokens:5,cache_read_input_tokens:0,cache_creation_input_tokens:0}}}));
+  const storage = path.join(roaming,'Code','User','globalStorage','saoudrizwan.claude-dev','tasks','1');
+  write(path.join(storage,'ui_messages.json'),JSON.stringify([{ts:ms,type:'say',say:'api_req_started',text:JSON.stringify({tokensIn:20,tokensOut:5})}]));
+  write(path.join(storage,'task_metadata.json'),JSON.stringify({model_usage:[{ts:ms,model_id:'cline-test',model_provider_id:'anthropic'}]}));
+  const seed = (file,schema,sql,rows)=>{
+    mkdirSync(path.dirname(file),{recursive:true});
+    const db = new DatabaseSync(file);
+    try { db.exec(schema); for (const row of rows) db.prepare(sql).run(...row); }
+    finally { db.close(); }
+  };
+  seed(path.join(roaming,'Cursor','User','globalStorage','state.vscdb'),
+    "CREATE TABLE ItemTable(key TEXT,value BLOB); INSERT INTO ItemTable VALUES('cursorAuth/x','synthetic-sign-in'); CREATE TABLE cursorDiskKV(key TEXT,value BLOB);",
+    'INSERT INTO cursorDiskKV VALUES (?,?)',[
+      ['composerData:c1',JSON.stringify({createdAt:ms,modelConfig:{modelName:'cursor-test'}})],
+      ['bubbleId:c1:b1',JSON.stringify({type:2,createdAt:at,tokenCount:{inputTokens:30,outputTokens:5}})]]);
+  seed(path.join(home,'.local','share','opencode','opencode.db'),
+    'CREATE TABLE message(id TEXT,session_id TEXT,time_created INTEGER,data TEXT);',
+    'INSERT INTO message VALUES (?,?,?,?)',[['m1','s1',ms,JSON.stringify({role:'assistant',modelID:'opencode-test',providerID:'anthropic',
+      tokens:{input:40,output:5,reasoning:0,cache:{read:0,write:0}},time:{created:ms}})]]);
+  const {report} = ask({op:'refresh'});
+  for (const id of ['claude-code-local','cursor-local','opencode-local','cline-local']) {
+    assert.equal(report.find(r=>r.collector===id)?.status,'ok',id);
+  }
+  const snapshot = ask({op:'snapshot',from:'2026-01-20',to:'2026-01-20'});
+  assert.deepEqual(snapshot.localUsage.byModel.map(r=>[r.label,r.tokens.total.value]).sort(),
+    [['claude-test',15],['cline-test',25],['cursor-test',35],['opencode-test',45]]);
+  assert.doesNotMatch(JSON.stringify(snapshot),/synthetic-sign-in/);
 });
 
 test('live settings exposes persisted credential-free account profiles', t => {

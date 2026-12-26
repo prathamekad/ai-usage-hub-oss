@@ -14,6 +14,7 @@ import type { DisplayDensity } from '../../shared/protocol.ts';
 import type { InspectedItem } from '../neon/InspectorDrawer.tsx';
 import {
   ChartTooltip,
+  CreditsLane,
   DataTable,
   MetricRibbon,
   Panel,
@@ -212,7 +213,7 @@ export function OverviewWorkspace({
         staleCollectorInsight(vm.collectors.items.filter((item) => item.status === 'stale').length, vm.collectors.items.filter((item) => item.status === 'error').length),
         unusualUsageInsight(currentDays),
       ]} onOpen={(action) => onNavigate(action as WorkspaceId)} /></Panel>,
-    kpi: <div className="overview-kpis"><MetricRibbon
+    kpi: <><div className="overview-kpis"><MetricRibbon
         isDark={isDark}
         density={density}
         items={[
@@ -281,7 +282,7 @@ export function OverviewWorkspace({
             onClick:()=>onNavigate('subscriptions'),
           },
         ]}
-      /></div>,
+      /></div><CreditsLane credits={vm.totals.credits} isDark={isDark} /></>,
 
     availability: quota.manualWindows.total > 0 && quota.providerWindows.total > 0 ? <p className="text-xs" style={{ color: t.textSecondary }}>Ready windows: {quota.providerWindows.ready}/{quota.providerWindows.total} provider · {quota.manualWindows.ready}/{quota.manualWindows.total} manual (shown separately)</p> : null,
     intelligence: <div className="overview-pair grid gap-3">

@@ -14,6 +14,10 @@ use std::{
 pub(crate) const MODE: &str = "live-local-v1";
 const FAILED: &str = "Local live worker unavailable";
 const STOPPED: &str = "Local live worker stopped";
+const WORKER: &str = r"live-worker-dist\worker.mjs";
+const MIN_NODE: u32 = 24;
+/// Node 24 has no `--allow-net` option and refuses to start when given one.
+const NET_GATED_NODE: u32 = 25;
 type Reply = Result<Value, String>;
 
 #[derive(Clone)]
@@ -21,6 +25,7 @@ pub(crate) struct Live(Arc<Inner>);
 struct Inner {
     root: PathBuf,
     node: PathBuf,
+    net_gated: bool,
     script: PathBuf,
     home: PathBuf,
     local: Option<PathBuf>,
@@ -75,13 +80,48 @@ fn within(path: &Path, base: &Path) -> bool {
     path == base || path.strip_prefix(&base).is_some_and(|part| part.starts_with('\\'))
 }
 
+fn node_major(node: &Path) -> Option<u32> {
+    let output = worker::base(node, node.parent()?).ok()?.arg("--version").output().ok()?;
+    String::from_utf8(output.stdout).ok()?.trim().strip_prefix('v')?.split('.').next()?.parse().ok()
+}
+
+/// A Node shipped beside the executable wins, then the enrolled toolchain, then an installed one.
+fn find_node(app: &Path, workspace: &Path) -> Option<(PathBuf, u32)> {
+    let installed = std::env::var_os("ProgramFiles").map(|dir| PathBuf::from(dir).join("nodejs"));
+    let search = std::env::var_os("PATH").unwrap_or_default();
+    [app.to_path_buf(), workspace.join("toolchain")].into_iter()
+        .chain(installed)
+        .chain(std::env::split_paths(&search))
+        .filter(|dir| dir.is_absolute())
+        .map(|dir| dir.join("node.exe"))
+        .filter(|node| node.is_file())
+        .find_map(|node| node_major(&node).filter(|major| *major >= MIN_NODE).map(|major| (node, major)))
+}
+
+/// Session stores a refresh may read, each as narrow as its collector allows.
+/// Kiro's sign-in database (`AppData\Local\kiro-cli`) must never be added here.
+fn session_sources(home: &Path, local: Option<&Path>, roaming: Option<&Path>) -> Vec<PathBuf> {
+    let mut sources: Vec<_> = [r".kiro\sessions", r".config\claude\projects", r".local\share\opencode", r".cline\data\tasks"]
+        .map(|rel| home.join(rel)).into();
+    sources.extend(local.map(|dir| dir.join("opencode")));
+    let Some(roaming) = roaming else { return sources };
+    sources.extend(["state.vscdb", "state.vscdb-wal", "state.vscdb-journal"]
+        .map(|file| roaming.join(r"Cursor\User\globalStorage").join(file)));
+    for editor in ["Code", "Code - Insiders", "VSCodium", "Cursor", "Windsurf"] {
+        for extension in ["saoudrizwan.claude-dev", "rooveterinaryinc.roo-cline"] {
+            sources.push(roaming.join(editor).join(r"User\globalStorage").join(extension).join("tasks"));
+        }
+    }
+    sources
+}
+
 fn open_profile(root: &Path, home: &Path, local: Option<&Path>) -> Result<(Vec<File>, File), &'static str> {
     if !root.to_str().is_some_and(boundary::local_path) { return Err(FAILED); }
     let parent = root.parent().filter(|p| p.parent().is_some()).ok_or(FAILED)?;
-    let protected = [".codex", ".gemini", ".t3", ".hermes", ".claude"]
+    let protected = [".codex", ".gemini", ".t3", ".hermes", ".claude", ".kiro", ".cline", r".config\claude", r".local\share\opencode"]
         .into_iter()
         .map(|leaf| home.join(leaf))
-        .chain(local.into_iter().flat_map(|dir| ["hermes", "ai-usage-hub", "ai_usage_hub"].map(|leaf| dir.join(leaf))));
+        .chain(local.into_iter().flat_map(|dir| ["hermes", "ai-usage-hub", "ai_usage_hub", "kiro-cli", "opencode"].map(|leaf| dir.join(leaf))));
     for forbidden in protected {
         if within(root, &forbidden) || within(&forbidden, root) { return Err(FAILED); }
     }
@@ -137,15 +177,16 @@ impl Live {
     pub(crate) fn open(root: PathBuf) -> Result<Self, &'static str> {
         let native = Path::new(env!("CARGO_MANIFEST_DIR")).parent().ok_or(FAILED)?;
         let workspace = native.ancestors().nth(2).ok_or(FAILED)?;
-        let node = workspace.join(r"toolchain\node.exe");
-        let script = native.join(r"live-worker-dist\worker.mjs");
-        if !node.is_file() || !script.is_file() { return Err(FAILED); }
+        let exe = std::env::current_exe().map_err(|_| FAILED)?;
+        let app = exe.parent().ok_or(FAILED)?;
+        let script = [app, native].map(|dir| dir.join(WORKER)).into_iter().find(|file| file.is_file()).ok_or(FAILED)?;
+        let (node, major) = find_node(app, workspace).ok_or(FAILED)?;
         let home = std::env::var_os("USERPROFILE").map(PathBuf::from).ok_or(FAILED)?;
         let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
         let roaming = std::env::var_os("APPDATA").map(PathBuf::from);
         let (tree, profile) = open_profile(&root, &home, local.as_deref())?;
         Ok(Self(Arc::new(Inner {
-            root, node, script, home, local, roaming, _tree: tree, _profile: profile,
+            root, node, net_gated: major >= NET_GATED_NODE, script, home, local, roaming, _tree: tree, _profile: profile,
             write: Mutex::new(()), stopping: AtomicBool::new(false),
             gate: Mutex::new(Gate { stopping: false, inflight: 0 }), idle: Condvar::new(),
             scheduler: Mutex::new(None),
@@ -199,7 +240,7 @@ impl Live {
             .env("TEMP", &self.0.root).env("TMP", &self.0.root);
         if let Some(local) = &self.0.local { cmd.env("LOCALAPPDATA", local); }
         if let Some(roaming) = &self.0.roaming { cmd.env("APPDATA", roaming); }
-        if request["op"] == "refresh-pricing" || (request["op"] == "fx" && request["refresh"] == true) {
+        if self.0.net_gated && (request["op"] == "refresh-pricing" || (request["op"] == "fx" && request["refresh"] == true)) {
             cmd.arg("--allow-net");
         }
         let mut reads = vec![self.0.root.clone(), self.0.script.clone()];
@@ -208,6 +249,9 @@ impl Live {
                 reads.push(self.0.home.join(rel));
             }
             if let Some(local) = &self.0.local { reads.push(local.join("hermes")); }
+        }
+        if request["op"] == "refresh" {
+            reads.extend(session_sources(&self.0.home, self.0.local.as_deref(), self.0.roaming.as_deref()));
         }
         for path in reads {
             cmd.arg(format!("--allow-fs-read={}", path.display()));
@@ -407,6 +451,40 @@ mod tests {
         enabled.admit_startup(&json!({"settings":{"refreshOnLaunch":true}}), now);
         assert!(enabled.launch_pending);
         assert_eq!(enabled.delay(now),Duration::from_secs(300));
+    }
+
+    #[test]
+    fn session_grants_cover_each_tool_without_reaching_credential_stores() {
+        let (home, local, roaming) = (Path::new(r"C:\u"), Path::new(r"C:\u\AppData\Local"), Path::new(r"C:\u\AppData\Roaming"));
+        let sources = session_sources(home, Some(local), Some(roaming));
+        let granted = |path: &str| sources.iter().any(|source| within(Path::new(path), source));
+        for path in [r"C:\u\.kiro\sessions\ws\sess_1\messages.jsonl", r"C:\u\.config\claude\projects\p\s.jsonl",
+                     r"C:\u\.local\share\opencode\opencode.db", r"C:\u\AppData\Roaming\Cursor\User\globalStorage\state.vscdb",
+                     r"C:\u\AppData\Roaming\Code\User\globalStorage\saoudrizwan.claude-dev\tasks\1\ui_messages.json"] {
+            assert!(granted(path), "{path}");
+        }
+        for path in [r"C:\u\AppData\Local\kiro-cli\data.sqlite3", r"C:\u\.kiro\settings\cli.json", r"C:\u\.kiro\identities\x",
+                     r"C:\u\.claude\.credentials.json", r"C:\u\.cline\data\secrets.json", r"C:\u\AppData\Roaming\Code\User\globalStorage\state.vscdb"] {
+            assert!(!granted(path), "{path}");
+        }
+    }
+
+    #[test]
+    fn node_lookup_prefers_a_bundled_runtime_and_skips_unusable_files() {
+        let sandbox = std::env::temp_dir().join(format!("aiuh-node-{}-{}", std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        let (app, workspace) = (sandbox.join("app"), sandbox.join("workspace"));
+        fs::create_dir_all(&app).unwrap();
+        fs::create_dir_all(workspace.join("toolchain")).unwrap();
+        fs::copy(env!("HUB_M0_TEST_NODE"), workspace.join(r"toolchain\node.exe")).unwrap();
+        fs::write(app.join("node.exe"), b"not an executable").unwrap();
+        let fallback = find_node(&app, &workspace).unwrap();
+        fs::copy(env!("HUB_M0_TEST_NODE"), app.join("node.exe")).unwrap();
+        let bundled = find_node(&app, &workspace).unwrap();
+        fs::remove_dir_all(&sandbox).unwrap();
+        assert_eq!(fallback.0, workspace.join(r"toolchain\node.exe"));
+        assert_eq!(bundled.0, app.join("node.exe"));
+        assert!(bundled.1 >= MIN_NODE);
     }
 
     fn disposable_live() -> (PathBuf, Live) {

@@ -8,6 +8,7 @@ import type { ChatGptActivitySummary, DashboardSnapshot, DisplayDensity, T3CodeG
 import type { InspectedItem } from '../neon/InspectorDrawer.tsx';
 import {
   ChartTooltip,
+  CreditsLane,
   DataTable,
   MetricRibbon,
   Panel,
@@ -175,6 +176,7 @@ export function UsageWorkspace({
           },
         ]}
       />
+      <CreditsLane credits={vm.totals.credits} isDark={isDark} />
 
       <Panel
         title="Token Accounting & Cache Hit Ratio"

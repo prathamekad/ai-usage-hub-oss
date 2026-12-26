@@ -20,6 +20,12 @@ import {HermesStateDbCollector} from '../src/collectors/hermes/collector.ts';
 import {resolveHermesHomes} from '../src/collectors/hermes/discovery.ts';
 import {AntigravityNativeCollector} from '../src/collectors/antigravity-native.ts';
 import {CodexUsageCollector} from '../src/collectors/perf/codex-perf.ts';
+import {KiroLocalCollector} from '../src/collectors/kiro/collector.ts';
+import {KiroCreditsQuotaCollector} from '../src/collectors/kiro/quota.ts';
+import {ClaudeCodeLocalCollector} from '../src/collectors/claude-code/collector.ts';
+import {CursorLocalCollector} from '../src/collectors/cursor/collector.ts';
+import {OpenCodeLocalCollector} from '../src/collectors/opencode/collector.ts';
+import {ClineLocalCollector} from '../src/collectors/cline/collector.ts';
 import {MAX_CUSTOM_RANGE_DAYS, presetRange, validateCustomRange} from '../src/desktop/shared/ranges.ts';
 import {openDatabase} from '../src/storage/db.ts';
 import {checkedPath,readStreamSamples} from './hermes-stream-reader.mjs';
@@ -127,7 +133,8 @@ async function refresh(dataDir) {
   if (typeof __AIUH_LIVE_SQLITE_POLICY__ === 'undefined' || !__AIUH_LIVE_SQLITE_POLICY__) fail();
   const home = sourceHome();
   // Explicit paths prevent the generic collection owner discovering any other
-  // source. This release never enrolls ccusage, quota, billing or API clients.
+  // source. This release never enrolls ccusage, billing or API clients; the
+  // only quota source is Kiro's local credit total.
   const none = path.join(dataDir,`.missing-${randomUUID()}`);
   // Node grants only the exact directory when it does not exist yet. Check
   // that root first so an absent directory isn't mistaken for a denied child.
@@ -140,10 +147,16 @@ async function refresh(dataDir) {
   const codex = admitted(path.join(home,'.codex','sessions'),'directory') ?? none;
   const codexArchive = admitted(path.join(home,'.codex','archived_sessions'),'directory');
   const discovery = hermesDiscovery(home);
+  // Only the two folders the host resolves its grants from. Overrides such as
+  // KIRO_HOME would point a collector outside those grants.
+  const env = Object.fromEntries(['APPDATA','LOCALAPPDATA'].map(name=>[name,process.env[name]])
+    .filter(([,value])=>path.isAbsolute(value ?? '')));
   const registry = new CollectorRegistry({history:[
     new HermesStateDbCollector({discovery}),t3.collector,grok.collector,
     new AntigravityNativeCollector(ag),new CodexUsageCollector(codex,codexArchive),
-  ]});
+    new KiroLocalCollector({env}),new ClaudeCodeLocalCollector({env}),new CursorLocalCollector({env}),
+    new OpenCodeLocalCollector({env}),new ClineLocalCollector({env}),
+  ],quota:[new KiroCreditsQuotaCollector({env})]});
   const result = await withDb(dataDir,db=>runCollection({db,registry,context:{home,timeZone:detectLocalTimeZone()},
     performanceFixtures:{codexSessionsDir:codex,antigravityConversationsDir:ag,
       hermesDbPath:resolveHermesHomes(discovery).find(({stateDbPath})=>admittedSqlite(stateDbPath))?.stateDbPath ?? none,t3StateDbPath:t3.file}}));

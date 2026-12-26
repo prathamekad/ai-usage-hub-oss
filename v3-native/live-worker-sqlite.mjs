@@ -17,10 +17,11 @@ export function checkedSqliteSource(file) {
   if (!source.stat.size || source.stat.size%512n!==0n) refuse();
   return {...source,cap};
 }
-const functions = new Set(['count','json_extract','json_valid','length','lower','trim']);
+const functions = new Set(['coalesce','count','json_extract','json_type','json_valid','length','like','lower','trim']);
 const tables = new Set([
   'sessions','messages','steps','gen_metadata','projection_turns',
   'orchestration_v2_projection_provider_turns','orchestration_v2_projection_nodes','orchestration_v2_projection_runs',
+  'cursorDiskKV','message','session_message',
 ]);
 const same = (a,b) => !a || !b ? a===b : ['dev','ino','size','mtimeNs','ctimeNs'].every(k=>a[k]===b[k]);
 const refuse = () => {throw Error('Local SQLite snapshot unavailable');};
@@ -255,7 +256,7 @@ export class DatabaseSync extends NativeDatabase {
   }
   constructor(file, options) {
     if (options?.readOnly!==true || typeof file!=='string' ||
-        !/^(?:state\.db|statev2\.sqlite|[0-9a-f-]{36}\.db)$/i.test(path.basename(file))) refuse();
+        !/^(?:state\.db|statev2\.sqlite|state\.vscdb|opencode.*\.db|[0-9a-f-]{36}\.db)$/i.test(path.basename(file))) refuse();
     const image = readSnapshot(file);
     try {
       super(image.file??':memory:',{readOnly:!!image.file,allowExtension:false,enableDoubleQuotedStringLiterals:false});

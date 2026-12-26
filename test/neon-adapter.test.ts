@@ -280,7 +280,7 @@ test('global filters and privacy redaction apply cleanly across models, projects
   assert.equal(JSON.stringify(vm.accounts.detectedCliAccounts).includes('alice@acme.test'), false);
 });
 
-test('all 19 production collectors appear in CollectorHealthOverview and classify stale/partial/error honestly', () => {
+test('all 25 production collectors appear in CollectorHealthOverview and classify stale/partial/error honestly', () => {
   const vm = buildNeonViewModel(
     baseInput({
       snapshot: dashboardSnapshot({
@@ -297,7 +297,7 @@ test('all 19 production collectors appear in CollectorHealthOverview and classif
   );
 
   assert.equal(vm.collectors.total, PRODUCTION_COLLECTORS_CATALOG.length);
-  assert.equal(vm.collectors.total, 19);
+  assert.equal(vm.collectors.total, 25);
   assert.ok(vm.collectors.items.some(c => c.catalog.id === 'antigravity-quota-statusline'));
   assert.ok(vm.collectors.items.some(c => c.catalog.id === 'hermes-auth-pool'));
   assert.equal(vm.collectors.items.find((c) => c.catalog.id === 'hermes-statedb')?.status, 'ok');
