@@ -30,6 +30,19 @@ import { formatSystemStamp, systemTimeZoneLabel } from '../../shared/common.ts';
 import type { DesktopCurrency, DesktopTheme } from '../../shared/protocol.ts';
 import { getTheme } from '../neon/theme.ts';
 import { ProvenanceBadge, SegmentedControl } from '../neon/primitives.tsx';
+import {
+  DEFAULT_KIRO_CREDIT_ESTIMATION,
+  isValidKiroUsdPerCredit,
+  KIRO_CACHE_HIT_RATE_MAX,
+  KIRO_CODING_INPUT_PER_OUTPUT,
+  KIRO_USD_PER_CREDIT_MAX,
+} from '../../shared/protocol.ts';
+import type { KiroCreditEstimationMode } from '../../shared/protocol.ts';
+
+const KIRO_RATE_PRESETS = [
+  { label: '$0.02 Pro/Pro+', usdPerCredit: 0.02 },
+  { label: '$0.04 overage', usdPerCredit: 0.04 },
+] as const;
 
 export interface SettingsPageProps {
   readonly snapshot: DashboardSnapshot | null;
@@ -116,6 +129,7 @@ export const SettingsPage = ({
   const [credentials, setCredentials] = useState<readonly CredentialStatus[]>([]);
   const [thresholdDrafts, setThresholdDrafts] = useState<Readonly<Record<string, string>>>({});
   const [manualFxDraft, setManualFxDraft] = useState('');
+  const [kiroRateDraft, setKiroRateDraft] = useState('');
   const [fxRefreshing, setFxRefreshing] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
@@ -135,6 +149,7 @@ export const SettingsPage = ({
           ? String(loadedSettings.manualExchangeRateInrPerUsd)
           : '',
       );
+      setKiroRateDraft(String((loadedSettings.kiroCreditEstimation ?? DEFAULT_KIRO_CREDIT_ESTIMATION).usdPerCredit));
       setStatusError(null);
       onSettingsApplied?.(loadedSettings);
     } catch (error) {
@@ -213,6 +228,7 @@ export const SettingsPage = ({
       </div>
     );
   }
+  const kiroEstimation = settings.kiroCreditEstimation ?? DEFAULT_KIRO_CREDIT_ESTIMATION;
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 max-w-6xl">
@@ -534,8 +550,107 @@ export const SettingsPage = ({
       </Section>
 
       <Section
-        id="settings-credentials"
-        title="Credentials"
+        id="settings-kiro-credit-estimate"
+        title="Kiro credit estimate"
+        subtitle="Off by default. Kiro records credits, not tokens; an estimate is always labeled and never changes token-measured totals."
+        isDark={isDark}
+      >
+        <label className="settings-check flex items-center justify-between gap-4 py-1 text-xs cursor-pointer">
+          <span>
+            <span className="block">Estimate API-equivalent USD from Kiro credits</span>
+            <span style={{ color: t.textMuted }} className="block text-[10.5px] mt-0.5">Shown in Overview, Models, Cost and the inspector as "Est. from Kiro credits".</span>
+          </span>
+          <input
+            type="checkbox"
+            checked={kiroEstimation.enabled}
+            disabled={saving}
+            onChange={(event) => void applyPatch({ kiroCreditEstimation: { enabled: event.target.checked } })}
+          />
+        </label>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 py-1 text-xs">
+          <span>Estimation mode</span>
+          <SegmentedControl<KiroCreditEstimationMode>
+            isDark={isDark}
+            value={kiroEstimation.mode}
+            onChange={(mode) => void applyPatch({ kiroCreditEstimation: { mode } })}
+            options={[
+              { id: 'cache_calibrated', label: 'Cache-calibrated' },
+              { id: 'usd_per_credit', label: 'Flat $/credit' },
+            ]}
+          />
+        </div>
+
+        <div className="py-2 border-t" style={{ borderColor: t.borderSubtle }}>
+          <div className="flex items-center justify-between mb-1.5 text-xs">
+            <span>Cache hit rate (Claude Opus and Sonnet)</span>
+            <span style={{ color: t.accentText }} className="font-mono font-semibold">
+              {Math.round(kiroEstimation.cacheHitRate * 100)}%
+            </span>
+          </div>
+          <input
+            type="range"
+            aria-label="Kiro cache hit rate"
+            min={0}
+            max={Math.round(KIRO_CACHE_HIT_RATE_MAX * 100)}
+            step={1}
+            value={Math.round(kiroEstimation.cacheHitRate * 100)}
+            disabled={saving || kiroEstimation.mode !== 'cache_calibrated'}
+            onChange={(e) => void applyPatch({ kiroCreditEstimation: { cacheHitRate: Number(e.target.value) / 100 } })}
+            style={{ accentColor: t.accent }}
+            className="w-full cursor-pointer"
+          />
+          <p style={{ color: t.textMuted }} className="text-[10.5px] mt-1 leading-relaxed">
+            Scales the per-credit rate by pinned Anthropic API rates at this cache hit rate and {KIRO_CODING_INPUT_PER_OUTPUT}:1 input:output tokens. Other models use the flat rate.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t text-xs" style={{ borderColor: t.borderSubtle }}>
+          <input
+            type="text"
+            aria-label="USD per Kiro credit"
+            value={kiroRateDraft}
+            onChange={(e) => setKiroRateDraft(e.target.value)}
+            placeholder="USD per credit (e.g. 0.04)"
+            style={{ backgroundColor: t.input, borderColor: t.border, color: t.textPrimary }}
+            className="settings-input flex-1 min-w-[150px] px-2.5 py-1 text-xs font-mono rounded-[4px] border"
+          />
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => {
+              const parsed = Number(kiroRateDraft.trim());
+              if (kiroRateDraft.trim() !== '' && isValidKiroUsdPerCredit(parsed)) {
+                void applyPatch({ kiroCreditEstimation: { usdPerCredit: parsed } });
+              } else {
+                setStatusError(`USD per Kiro credit must be between 0 and ${KIRO_USD_PER_CREDIT_MAX}.`);
+              }
+            }}
+            style={{ backgroundColor: t.accent, color: t.onAccent }}
+            className="px-2.5 py-1 text-[11px] rounded-[4px]"
+          >
+            Set USD per credit
+          </button>
+          {KIRO_RATE_PRESETS.map((preset) => (
+            <button
+              key={preset.usdPerCredit}
+              type="button"
+              disabled={saving}
+              onClick={() => {
+                setKiroRateDraft(String(preset.usdPerCredit));
+                void applyPatch({ kiroCreditEstimation: { usdPerCredit: preset.usdPerCredit } });
+              }}
+              style={{ borderColor: t.border, color: t.textSecondary }}
+              className="px-2 py-1 text-[11px] rounded-[4px] border"
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+      </Section>
+
+      <Section
+        id="settings-credentials"        title="Credentials"
         subtitle="Encrypted local vault status without exposing stored secrets"
         isDark={isDark}
       >

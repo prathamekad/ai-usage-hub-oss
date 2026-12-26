@@ -417,6 +417,36 @@ test('Kiro sessions report credits in their own lane without tokens, USD or sign
   }
 });
 
+test('Kiro credit estimation is an opt-in persisted setting applied to the live snapshot view', t => {
+  const {home,ask,run} = fixture(t);
+  assert.equal(ask({op:'settings'}).settings.kiroCreditEstimation, undefined, 'off unless the user opts in');
+  const session = path.join(home,'.kiro','sessions','synthetic-workspace','sess_1');
+  write(path.join(session,'session.json'),JSON.stringify({modelId:'claude-sonnet-4.5'}));
+  write(path.join(session,'messages.jsonl'),JSON.stringify({timestamp:'2026-01-20T12:00:00.000Z',
+    payload:{type:'usage_summary',executionId:'e1',promptTurnSummaries:[{unit:'credit',usage:10}]}}));
+  assert.equal(ask({op:'refresh'}).status,'ok');
+  const range = {from:'2026-01-20',to:'2026-01-20'};
+  const snapshot = ask({op:'snapshot',...range});
+  const vm = settings => buildNeonViewModel({snapshot,settings,range,refreshState:{status:'idle'},credentials:[],apiAccounts:[],
+    subscriptionLedger:null,legacySubscriptions:[],modelPricing:null,exchangeRate:null,chatGptActivity:null,t3CodeGrok:null,
+    appInfo:null,desktopCapabilitiesAvailable:true,filters:DEFAULT_GLOBAL_FILTERS});
+  const off = vm(ask({op:'settings'}).settings);
+  assert.equal(off.costBilling.kiroCreditEstimate, null);
+
+  const saved = ask({op:'settings',input:{kiroCreditEstimation:{enabled:true}}}).settings;
+  assert.deepEqual(saved.kiroCreditEstimation,{enabled:true,mode:'cache_calibrated',usdPerCredit:0.04,cacheHitRate:0.9});
+  assert.deepEqual(ask({op:'settings'}).settings.kiroCreditEstimation, saved.kiroCreditEstimation, 'next process reads it back');
+  for (const bad of [{cacheHitRate:1},{usdPerCredit:11}]) {
+    assert.notEqual(run({op:'settings',input:{kiroCreditEstimation:bad}}).status, 0, JSON.stringify(bad));
+  }
+  const on = vm(ask({op:'settings'}).settings);
+  // Sonnet family pinned rates at 90% cache, 15:1 input:output: $0.04 x 15.7/40 per credit.
+  assert.ok(Math.abs(on.costBilling.kiroCreditEstimate.usd - 10 * 0.04 * 15.7 / 40) < 1e-12);
+  assert.equal(on.costBilling.kiroCreditEstimate.label, 'Est. from Kiro credits (90% cache)');
+  assert.deepEqual(on.totals, off.totals);
+  assert.equal(on.models[0].tokens.total.state, 'not_provided');
+});
+
 test('Claude Code, Cursor, OpenCode and Cline histories are read under the host grants', t => {
   const {home,roaming,ask} = fixture(t);
   const at = '2026-01-20T12:00:00.000Z', ms = Date.parse(at);

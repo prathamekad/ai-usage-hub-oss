@@ -12,7 +12,7 @@ import type {
 import { formatCredits, formatDurationMs, formatMoney, formatSystemStamp, formatTokenNumber } from '../../shared/neon-adapter.ts';
 import { compactCountField, fieldText } from '../../shared/common.ts';
 import type { ApiAccountStatus } from '../../shared/protocol.ts';
-import { ProvenanceBadge, ProviderBadge, TokenSplitBar } from './primitives.tsx';
+import { KiroCreditEstimateValue, ProvenanceBadge, ProviderBadge, TokenSplitBar } from './primitives.tsx';
 import { getTheme } from './theme.ts';
 
 export type InspectedItem =
@@ -151,6 +151,18 @@ export function InspectorDrawer({
                   </span>
                 </div>
                 <CreditsRow credits={item.data.tokens.credits} muted={t.textMuted} />
+                {item.data.kiroCreditEstimate && (
+                  <div className="flex justify-between items-center gap-2">
+                    <span style={{ color: t.textMuted }}>
+                      Credit-Derived Estimate ({formatMoney(item.data.kiroCreditEstimate.usdPerCredit, currency, 4, currencyProvenance)}/credit)
+                    </span>
+                    <KiroCreditEstimateValue
+                      valueText={formatMoney(item.data.kiroCreditEstimate.usd, currency, 2, currencyProvenance)}
+                      label={item.data.kiroCreditEstimate.label}
+                      isDark={isDark}
+                    />
+                  </div>
+                )}
                 {item.data.pricingSource && (
                   <div style={{ color: t.textMuted }} className="text-[10px] pt-1">
                     Source: {item.data.pricingSource} ({item.data.pricingDate ?? 'pinned'})

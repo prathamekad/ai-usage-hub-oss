@@ -12,6 +12,14 @@
  * start-up or writing a half-valid file.
  */
 
+import {
+  DEFAULT_KIRO_CREDIT_ESTIMATION,
+  isKiroCreditEstimationMode,
+  isValidKiroCacheHitRate,
+  isValidKiroUsdPerCredit,
+} from '../metrics/kiro-credit-estimate.ts';
+import type { KiroCreditEstimationSettings } from '../metrics/kiro-credit-estimate.ts';
+
 export const DESKTOP_SETTINGS_VERSION = 1;
 
 /** The whole v1 cadence set. Anything else is not a v1 setting. */
@@ -137,6 +145,33 @@ const parseManualModelPrices = (
   return out;
 };
 
+const KIRO_CREDIT_ESTIMATION_KEYS = ['enabled', 'mode', 'usdPerCredit', 'cacheHitRate'] as const;
+
+/**
+ * A stored object must carry every key; a patch (`base` given) may carry any
+ * subset, merged over `base`. Unknown keys or any out-of-range value reject it.
+ */
+const parseKiroCreditEstimation = (
+  value: unknown,
+  base?: KiroCreditEstimationSettings,
+): KiroCreditEstimationSettings | undefined => {
+  if (!isPlainObject(value) || !hasOnlyKeys(value, KIRO_CREDIT_ESTIMATION_KEYS)) return undefined;
+  if (base === undefined && KIRO_CREDIT_ESTIMATION_KEYS.some((key) => value[key] === undefined)) return undefined;
+  const pick = (key: (typeof KIRO_CREDIT_ESTIMATION_KEYS)[number]): unknown => value[key] ?? base?.[key];
+  const enabled = pick('enabled');
+  const mode = pick('mode');
+  const usdPerCredit = pick('usdPerCredit');
+  const cacheHitRate = pick('cacheHitRate');
+  if (!isBoolean(enabled) || !isKiroCreditEstimationMode(mode) || !isValidKiroUsdPerCredit(usdPerCredit) || !isValidKiroCacheHitRate(cacheHitRate)) {
+    return undefined;
+  }
+  return { enabled, mode, usdPerCredit, cacheHitRate };
+};
+
+/** The effective Kiro credit estimation settings; absent on disk means the documented off-by-default values. */
+export const kiroCreditEstimationSettings = (settings: Pick<DesktopSettingsV1, 'kiroCreditEstimation'>): KiroCreditEstimationSettings =>
+  settings.kiroCreditEstimation ?? DEFAULT_KIRO_CREDIT_ESTIMATION;
+
 /** Bounds keep one file from growing without limit; both are generous for D4. */
 export const MAX_LOW_BALANCE_THRESHOLDS = 64;
 export const MAX_THRESHOLD_KEY_LENGTH = 200;
@@ -166,6 +201,8 @@ export interface DesktopSettingsV1 {
   readonly includeLocalElectricity: boolean;
   readonly manualExchangeRateInrPerUsd?: number;
   readonly manualModelPrices?: Readonly<Record<string, ManualModelPriceOverride>>;
+  /** Opt-in Kiro credit -> USD estimate; absent means off (see kiroCreditEstimationSettings). */
+  readonly kiroCreditEstimation?: KiroCreditEstimationSettings;
   readonly alerts: DesktopAlertSettings;
 }
 
@@ -318,6 +355,7 @@ export const parseDesktopSettingsFile = (input: unknown, defaults: DesktopSettin
       'includeLocalElectricity',
       'manualExchangeRateInrPerUsd',
       'manualModelPrices',
+      'kiroCreditEstimation',
       'alerts',
     ])
   ) {
@@ -361,6 +399,9 @@ export const parseDesktopSettingsFile = (input: unknown, defaults: DesktopSettin
       parsedManualPrices[k] = v;
     }
   }
+  const rawKiroEstimation = input['kiroCreditEstimation'];
+  const kiroCreditEstimation = rawKiroEstimation === undefined ? undefined : parseKiroCreditEstimation(rawKiroEstimation);
+  if (rawKiroEstimation !== undefined && kiroCreditEstimation === undefined) return fallback(DESKTOP_SETTINGS_INVALID_DIAGNOSTIC);
   if (
     !isDisplayDensity(displayDensity) ||
     !isBoolean(privacyRedaction) ||
@@ -392,6 +433,7 @@ export const parseDesktopSettingsFile = (input: unknown, defaults: DesktopSettin
       includeLocalElectricity,
       ...(rawManualFx === undefined ? {} : { manualExchangeRateInrPerUsd: rawManualFx }),
       ...(parsedManualPrices === undefined ? {} : { manualModelPrices: parsedManualPrices }),
+      ...(kiroCreditEstimation === undefined ? {} : { kiroCreditEstimation }),
       alerts,
     },
     usedDefaults: false,
@@ -432,6 +474,8 @@ export interface DesktopSettingsPatch {
   readonly includeLocalElectricity?: boolean;
   readonly manualExchangeRateInrPerUsd?: number | null;
   readonly manualModelPrices?: Readonly<Record<string, ManualModelPriceOverride | null>>;
+  /** Any subset; merged over the current (or default) values and stored complete. */
+  readonly kiroCreditEstimation?: Partial<KiroCreditEstimationSettings>;
   readonly alerts?: {
     readonly collectionFailure?: boolean;
     readonly lowBalance?: boolean;
@@ -470,6 +514,7 @@ export const parseDesktopSettingsPatch = (input: unknown, current: DesktopSettin
       'includeLocalElectricity',
       'manualExchangeRateInrPerUsd',
       'manualModelPrices',
+      'kiroCreditEstimation',
       'alerts',
     ])
   ) {
@@ -545,6 +590,11 @@ export const parseDesktopSettingsPatch = (input: unknown, current: DesktopSettin
     nextManualModelPrices = Object.keys(map).length > 0 ? map : undefined;
   }
 
+  const kiroPatch = record['kiroCreditEstimation'];
+  const kiroCreditEstimation = kiroPatch === undefined
+    ? current.kiroCreditEstimation
+    : parseKiroCreditEstimation(kiroPatch, kiroCreditEstimationSettings(current)) ?? invalid();
+
   let alerts = current.alerts;
   const alertsPatch = record['alerts'];
   if (alertsPatch !== undefined) {
@@ -593,6 +643,7 @@ export const parseDesktopSettingsPatch = (input: unknown, current: DesktopSettin
     includeLocalElectricity: includeLocalElectricity ?? current.includeLocalElectricity,
     ...(nextManualFx === undefined ? {} : { manualExchangeRateInrPerUsd: nextManualFx }),
     ...(nextManualModelPrices === undefined ? {} : { manualModelPrices: nextManualModelPrices }),
+    ...(kiroCreditEstimation === undefined ? {} : { kiroCreditEstimation }),
     alerts,
   };
 };
@@ -619,6 +670,7 @@ export const publicDesktopSettings = (settings: DesktopSettingsV1): DesktopSetti
   ...(settings.manualModelPrices === undefined
     ? {}
     : { manualModelPrices: Object.fromEntries(Object.entries(settings.manualModelPrices).map(([k, v]) => [k, { ...v }])) }),
+  ...(settings.kiroCreditEstimation === undefined ? {} : { kiroCreditEstimation: { ...settings.kiroCreditEstimation } }),
   alerts: {
     collectionFailure: settings.alerts.collectionFailure,
     lowBalance: settings.alerts.lowBalance,

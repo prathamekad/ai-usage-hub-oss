@@ -238,6 +238,42 @@ test('native SQLite daily and session rows are stable, independently priced, and
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
 
+const transportError=()=>Buffer.concat([b(4,'aborted-run-id'),b(5,'request aborted')]);
+async function collectWith(rows:Uint8Array[]){
+  const dir=mkdtempSync(join(tmpdir(),'aiuh-agy-transport-'));
+  try{
+    const d=new DatabaseSync(join(dir,'55555555-5555-4555-8555-555555555555.db'));
+    try{
+      d.exec('create table gen_metadata(idx integer primary key,data blob);create table steps(idx integer primary key,metadata blob)');
+      d.prepare('insert into steps values(?,?)').run(9,meta());
+      d.prepare('insert into gen_metadata values(?,?)').run(0,gen(9));
+      rows.forEach((row,i)=>d.prepare('insert into gen_metadata values(?,?)').run(i+1,row));
+    }finally{d.close();}
+    return await new AntigravityNativeCollector(dir).collect({timeZone:'UTC'});
+  }finally{rmSync(dir,{recursive:true,force:true});}
+}
+
+test('quarantine made only of transport_error_no_usage rows stays ok with an info count', async () => {
+  const result=await collectWith([transportError(),transportError()]);
+  assert.equal(result.status,'ok');
+  assert.deepEqual(result.data.find(x=>x.grain==='daily')?.tokens.total,{state:'known',value:620});
+  const info=result.diagnostics.find(x=>x.code==='agy_transport_error_no_usage');
+  assert.equal(info?.level,'info');
+  assert.match(info?.message??'',/transport_error_no_usage=2/);
+  assert.equal(result.diagnostics.some(x=>x.level==='warn'),false);
+});
+
+test('any other quarantine reason, alone or mixed with transport errors, stays partial with a warning', async () => {
+  for(const rows of [[Buffer.from([10,127])],[transportError(),Buffer.from([10,127])],[transportError(),gen(77)]]){
+    const result=await collectWith(rows);
+    assert.equal(result.status,'partial');
+    const warn=result.diagnostics.find(x=>x.code==='agy_unverified_generation');
+    assert.equal(warn?.level,'warn');
+    assert.equal(result.diagnostics.some(x=>x.code==='agy_transport_error_no_usage'),false);
+    if(rows.length===2)assert.match(warn?.message??'',/transport_error_no_usage=1/);
+  }
+});
+
 test('partial reconciliation preserves larger historical totals, supports WAL-only rows, and recovers when finalized', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'aiuh-agy-partial-'));
   try {

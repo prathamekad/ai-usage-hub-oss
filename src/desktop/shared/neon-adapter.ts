@@ -24,10 +24,13 @@ import {
   listModelPricingCatalog,
 } from '../../metrics/api-equivalent-cost.ts';
 import type { ManualModelRate, ModelPricingCatalogEntry, UnpricedReason } from '../../metrics/api-equivalent-cost.ts';
+import { estimateKiroCreditUsd, KIRO_CODING_INPUT_PER_OUTPUT, kiroCreditEstimateLabel } from '../../metrics/kiro-credit-estimate.ts';
+import type { KiroCreditEstimationMode } from '../../metrics/kiro-credit-estimate.ts';
 import type { CollectDiagnosticView, CollectRunView, DashboardSnapshot } from '../../application/snapshot.ts';
 import type { RefreshState } from '../../application/runtime.ts';
 import type { ObservationSlice, SessionDetailRow, SummaryRow } from '../../storage/query.ts';
 import type { TokenCounts } from '../../domain/tokens.ts';
+import { kiroCreditEstimationSettings } from '../settings.ts';
 import type { DesktopCurrency, DesktopSettingsV1 } from '../settings.ts';
 import type { CredentialStatus } from '../credentials.ts';
 import { PRODUCTION_COLLECTORS_CATALOG } from './collectors-catalog.ts';
@@ -190,6 +193,15 @@ export interface ProviderSummaryItem {
   readonly agentCount: number;
 }
 
+/** Opt-in USD estimate derived from recorded Kiro credits; never a token-measured value. */
+export interface KiroCreditEstimateItem {
+  readonly usd: number;
+  readonly usdPerCredit: number;
+  readonly basis: KiroCreditEstimationMode;
+  /** Provenance badge text, e.g. `Est. from Kiro credits (90% cache)`. */
+  readonly label: string;
+}
+
 export interface ModelAnalyticsItem {
   readonly model: string;
   readonly displayLabel?: string;
@@ -218,6 +230,8 @@ export interface ModelAnalyticsItem {
   readonly apiEquivRangeUsd?: readonly [number, number];
   readonly estimatedCacheSavingsUsd: number | null;
   readonly performanceCoverage: 'available' | 'partial' | 'unavailable';
+  /** Present only when Kiro credit estimation is enabled and the model recorded credits. */
+  readonly kiroCreditEstimate?: KiroCreditEstimateItem;
 }
 
 export interface ProjectAnalyticsItem {
@@ -362,6 +376,15 @@ export interface CostBillingViewModel {
     readonly unpricedModels: readonly string[];
     readonly byModel: readonly ModelAnalyticsItem[];
   };
+  /** Null unless the user enabled Kiro credit estimation and credits were recorded in scope. */
+  readonly kiroCreditEstimate: {
+    readonly usd: number;
+    readonly credits: number;
+    readonly label: string;
+    readonly note: string;
+    /** Token-measured API-equivalent plus the credit-derived estimate. */
+    readonly combinedApiEquivalentUsd: number;
+  } | null;
   readonly historicalValuation: {
     readonly text: string;
     readonly complete: boolean;
@@ -966,6 +989,12 @@ export const buildNeonViewModel = (input: NeonSourceData): NeonViewModel => {
     ...entry,
   }));
   installManualModelRates(manualList);
+  const kiroEstimation = kiroCreditEstimationSettings(settings);
+  const kiroCreditEstimateFor = (credits: Metric<number>, model: string | undefined): KiroCreditEstimateItem | undefined => {
+    if (!kiroEstimation.enabled || credits.state !== 'known' || credits.value <= 0) return undefined;
+    const { usd, rate } = estimateKiroCreditUsd(credits.value, model, kiroEstimation);
+    return { usd, usdPerCredit: rate.usdPerCredit, basis: rate.basis, label: kiroCreditEstimateLabel(rate.basis, kiroEstimation) };
+  };
   const pricingCatalog = listModelPricingCatalog();
   const pricingStaleCount = pricingCatalog.filter((entry) => isPricingDateStale(entry.pricingDate, nowMs)).length;
 
@@ -1235,6 +1264,7 @@ export const buildNeonViewModel = (input: NeonSourceData): NeonViewModel => {
         model,
       );
       const summaryRow = buildSummaryRowFromSlices(model, model, list);
+      const kiroCreditEstimate = kiroCreditEstimateFor(agg.credits, model);
       const modelEst = estimateApiEquivalentModelCost(summaryRow, { tokensAlreadyExclusive: true });
       const catalogEntry = findCatalogEntry(model, pricingCatalog);
       const liveEntry = livePricingMap.get(model.toLowerCase());
@@ -1326,6 +1356,7 @@ export const buildNeonViewModel = (input: NeonSourceData): NeonViewModel => {
         apiEquivUsd: apiEquivVal,
         ...(minVal !== null && maxVal !== null ? { apiEquivRangeUsd: [minVal, maxVal] as const } : {}),
         estimatedCacheSavingsUsd,
+        ...(kiroCreditEstimate ? { kiroCreditEstimate } : {}),
         performanceCoverage: (() => {
           const coverage = perfByModel.get(model);
           if (!coverage) return 'unavailable' as const;
@@ -1344,6 +1375,7 @@ export const buildNeonViewModel = (input: NeonSourceData): NeonViewModel => {
   if (remainderSlices.length > 0) {
     const remAgg = aggregateSlices(remainderSlices, true);
     const remTotal = remAgg.total.state === 'known' ? remAgg.total.value : null;
+    const remainderKiroEstimate = kiroCreditEstimateFor(remAgg.credits, undefined);
     models.push({
       model: '__aggregate_remainder__',
       displayLabel: 'Aggregate Remainder (Unattributed Model)',
@@ -1358,6 +1390,7 @@ export const buildNeonViewModel = (input: NeonSourceData): NeonViewModel => {
       apiEquivUsd: null,
       estimatedCacheSavingsUsd: null,
       performanceCoverage: 'unavailable',
+      ...(remainderKiroEstimate ? { kiroCreditEstimate: remainderKiroEstimate } : {}),
     });
   }
 
@@ -1774,6 +1807,22 @@ export const buildNeonViewModel = (input: NeonSourceData): NeonViewModel => {
   const pricedCacheReads = cacheSavingsModels.reduce((sum, model) => sum +
     (model.tokens.cacheRead.state === 'known' ? model.tokens.cacheRead.value : 0), 0);
 
+  const creditEstimated = models.flatMap((m) =>
+    m.kiroCreditEstimate && m.tokens.credits.state === 'known' ? [{ estimate: m.kiroCreditEstimate, credits: m.tokens.credits.value }] : [],
+  );
+  const creditEstimatedUsd = creditEstimated.reduce((sum, row) => sum + row.estimate.usd, 0);
+  const calibratedCredits = creditEstimated.some((row) => row.estimate.basis === 'cache_calibrated');
+  const flatRateText = `$${Number(kiroEstimation.usdPerCredit.toFixed(4))}/credit`;
+  const kiroCreditEstimate: CostBillingViewModel['kiroCreditEstimate'] = creditEstimated.length === 0 ? null : {
+    usd: creditEstimatedUsd,
+    credits: creditEstimated.reduce((sum, row) => sum + row.credits, 0),
+    label: kiroCreditEstimateLabel(calibratedCredits ? 'cache_calibrated' : 'usd_per_credit', kiroEstimation),
+    note: calibratedCredits
+      ? `Kiro records credits, not tokens. Claude Opus/Sonnet credits are scaled from ${flatRateText} by pinned API rates at ${Math.round(kiroEstimation.cacheHitRate * 100)}% cache hits and ${KIRO_CODING_INPUT_PER_OUTPUT}:1 input:output; other models use ${flatRateText}. Scenario estimate, not billing; token-measured totals are unchanged.`
+      : `Kiro records credits, not tokens. Credits are valued at ${flatRateText}. Scenario estimate, not billing; token-measured totals are unchanged.`,
+    combinedApiEquivalentUsd: (apiEquivReport.estimatedUsd.state === 'known' ? apiEquivReport.estimatedUsd.value : 0) + creditEstimatedUsd,
+  };
+
   const costBilling: CostBillingViewModel = {
     costReports: {
       rows: costReportLane.rows,
@@ -1811,6 +1860,7 @@ export const buildNeonViewModel = (input: NeonSourceData): NeonViewModel => {
       unpricedModels: unpricedUsage,
       byModel: models,
     },
+    kiroCreditEstimate,
     historicalValuation: displayedHistoricalValuation(snapshot, filteredSlices),
     estimatedCacheSavings: {
       usd: estimatedCacheSavingsUsd,

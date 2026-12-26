@@ -193,6 +193,10 @@ export function OverviewWorkspace({
   const effort=vm.hermesSessionEffort;
   const topEffort=effort?.leaders.length===1?effort.leaders[0]:null;
   const money = (text: string) => redactFinancialText(text, vm.privacyRedaction);
+  const kiroEstimate = vm.costBilling.kiroCreditEstimate;
+  const kiroEstimateLane = kiroEstimate
+    ? { valueText: money(formatMoney(kiroEstimate.usd, vm.currency, 2, vm.currencyProvenance)), label: kiroEstimate.label, note: kiroEstimate.note }
+    : undefined;
   const roiScale = roi.ratio !== null && roi.valueAmount !== null && roi.spendAmount !== null
     ? { ratio: roi.ratio, value: roi.valueAmount, fee: roi.spendAmount }
     : null;
@@ -241,6 +245,9 @@ export function OverviewWorkspace({
             label: 'API-Equivalent Value',
             value: money(apiEquivDisplay),
             subtext: vm.costBilling.apiEquivalent.coverageText,
+            detail: kiroEstimate
+              ? money(`Token-measured only · ~${formatMoney(kiroEstimate.combinedApiEquivalentUsd, vm.currency, 2, vm.currencyProvenance)} incl. ${kiroEstimate.label}`)
+              : undefined,
             provenance:
               vm.costBilling.apiEquivalent.estimateUsd === null
                 ? 'unknown'
@@ -282,7 +289,7 @@ export function OverviewWorkspace({
             onClick:()=>onNavigate('subscriptions'),
           },
         ]}
-      /></div><CreditsLane credits={vm.totals.credits} isDark={isDark} /></>,
+      /></div><CreditsLane credits={vm.totals.credits} isDark={isDark} estimate={kiroEstimateLane} /></>,
 
     availability: quota.manualWindows.total > 0 && quota.providerWindows.total > 0 ? <p className="text-xs" style={{ color: t.textSecondary }}>Ready windows: {quota.providerWindows.ready}/{quota.providerWindows.total} provider · {quota.manualWindows.ready}/{quota.manualWindows.total} manual (shown separately)</p> : null,
     intelligence: <div className="overview-pair grid gap-3">

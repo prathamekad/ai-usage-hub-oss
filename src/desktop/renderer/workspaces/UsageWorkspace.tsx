@@ -3,7 +3,7 @@ import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, 
 import { Upload } from 'lucide-react';
 import { compactCountField } from '../../shared/common.ts';
 import type { NeonViewModel, SessionAnalyticsItem } from '../../shared/neon-adapter.ts';
-import { formatCredits, formatDurationMs, formatSystemStamp, formatTokenNumber } from '../../shared/neon-adapter.ts';
+import { formatCredits, formatDurationMs, formatMoney, formatSystemStamp, formatTokenNumber } from '../../shared/neon-adapter.ts';
 import type { ChatGptActivitySummary, DashboardSnapshot, DisplayDensity, T3CodeGrokActivity } from '../../shared/protocol.ts';
 import type { InspectedItem } from '../neon/InspectorDrawer.tsx';
 import {
@@ -176,7 +176,15 @@ export function UsageWorkspace({
           },
         ]}
       />
-      <CreditsLane credits={vm.totals.credits} isDark={isDark} />
+      <CreditsLane
+        credits={vm.totals.credits}
+        isDark={isDark}
+        estimate={vm.costBilling.kiroCreditEstimate ? {
+          valueText: formatMoney(vm.costBilling.kiroCreditEstimate.usd, vm.currency, 2, vm.currencyProvenance),
+          label: vm.costBilling.kiroCreditEstimate.label,
+          note: vm.costBilling.kiroCreditEstimate.note,
+        } : undefined}
+      />
 
       <Panel
         title="Token Accounting & Cache Hit Ratio"

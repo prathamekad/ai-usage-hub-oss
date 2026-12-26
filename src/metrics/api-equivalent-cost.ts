@@ -247,6 +247,19 @@ for (const price of CATALOG) {
 
 export const PRICING_STALE_DAYS = 90;
 
+/** Built-in pinned list rates (USD / 1M tokens) only; manual and external rates never apply. */
+export const pinnedModelRates = (
+  alias: string,
+): { readonly input: number; readonly cacheRead: number; readonly output: number; readonly source: string } | undefined => {
+  const price = catalogByAlias.get(alias.toLowerCase());
+  return price && {
+    input: price.input.estimate,
+    cacheRead: price.cacheRead.estimate,
+    output: price.output.estimate,
+    source: price.source,
+  };
+};
+
 export const isPricingDateStale = (pricingDate: string | undefined, nowMs: number = Date.now()): boolean => {
   if (!pricingDate) return true;
   const parsed = Date.parse(pricingDate);

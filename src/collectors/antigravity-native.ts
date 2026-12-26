@@ -16,6 +16,7 @@ import {collectResult,diagnostic} from './types.ts';
 import type {HistoryCollector,CollectorContext} from './types.ts';
 
 const SOURCE='antigravity-native';
+const TRANSPORT_ERROR_NO_USAGE='transport_error_no_usage';
 type Field={tag:number;value:bigint|Uint8Array};
 function varint(b:Uint8Array,p:{i:number}):bigint{
   let value=0n;
@@ -117,7 +118,7 @@ function classifyFailure(data:Uint8Array|undefined,err:unknown):string{
       const top=fields(data);
       const hasError=top.some(x=>x.tag===5);
       const hasStep=top.some(x=>x.tag===2);
-      if(hasError&&!hasStep)return 'transport_error_no_usage';
+      if(hasError&&!hasStep)return TRANSPORT_ERROR_NO_USAGE;
     }catch{/* fall through */}
   }
   const msg=err instanceof Error?err.message:'';
@@ -243,7 +244,9 @@ export class AntigravityNativeCollector implements HistoryCollector{
         }finally{db.close();}
       }
       const unavailableDiagnostics=unavailable===0?[]:[diagnostic('warn','agy_native_input_unavailable',`${unavailable}/${names.length} databases could not be read; previous totals retained where available.`)];
-      if(seen.size===0&&(unavailable>0||quarantined.length>0)){
+      // Aborted or failed requests carry no usage, so quarantining only those leaves no measured tokens missing.
+      const onlyTransportErrors=unavailable===0&&quarantined.length>0&&quarantined.every(q=>q.reason===TRANSPORT_ERROR_NO_USAGE);
+      if(seen.size===0&&!onlyTransportErrors&&(unavailable>0||quarantined.length>0)){
         return collectResult<UsageRecord>('error',[],[...unavailableDiagnostics,...(quarantined.length>0?[diagnostic('warn','agy_unverified_generation',`${quarantined.length} generation records could not be verified; previous totals retained.`)]:[])]);
       }
       const records:UsageRecord[]=[];
@@ -252,6 +255,12 @@ export class AntigravityNativeCollector implements HistoryCollector{
       const totalChecked=seen.size+quarantined.length;
       const coveragePct=totalChecked>0?Math.round((seen.size/totalChecked)*1000)/10:100;
       const coverageDiag=diagnostic('info','agy_native_coverage',`Verified ${seen.size}/${totalChecked} generations (${coveragePct}%) across ${names.length-unavailable}/${names.length} native databases${latestStamp?`; latest observed ${latestStamp}`:''}.`);
+      if(onlyTransportErrors){
+        return collectResult<UsageRecord>(records.length?'ok':'empty',records,[
+          diagnostic('info','agy_transport_error_no_usage',`${quarantined.length} aborted or failed request record(s) carried no usage (${TRANSPORT_ERROR_NO_USAGE}=${quarantined.length}); ${seen.size} valid generations reconciled, no measured usage missing.`),
+          coverageDiag,
+        ]);
+      }
       if(quarantined.length>0){
         const reasons=new Map<string,number>();
         const affectedDbs=new Set<string>();

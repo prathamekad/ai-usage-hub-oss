@@ -5,7 +5,7 @@ import type { ModelAnalyticsItem, NeonViewModel } from '../../shared/neon-adapte
 import { formatCredits, formatMoney, formatSystemStamp } from '../../shared/neon-adapter.ts';
 import type { DisplayDensity, ManualModelPriceOverride, ModelPricingSnapshot } from '../../shared/protocol.ts';
 import type { InspectedItem } from '../neon/InspectorDrawer.tsx';
-import { DataTable, Panel, ProvenanceBadge, ProviderBadge, TokenSplitBar } from '../neon/primitives.tsx';
+import { DataTable, KiroCreditEstimateValue, Panel, ProvenanceBadge, ProviderBadge, TokenSplitBar } from '../neon/primitives.tsx';
 import { getDensity, getTheme } from '../neon/theme.ts';
 import { EffortMatrixView } from '../neon/CommandCenterPanels.tsx';
 
@@ -284,8 +284,12 @@ export function ModelsWorkspace({
                   </div>
                   <div>
                     <div style={{ color: t.textMuted }}>API-Eq</div>
-                    <div style={{ color: m.apiEquivUsd !== null ? t.accentText : t.warning }} className="font-semibold mt-0.5">
-                      {m.apiEquivUsd !== null ? formatMoney(m.apiEquivUsd, vm.currency, 2, vm.currencyProvenance) : 'Unknown'}
+                    <div style={{ color: m.apiEquivUsd !== null || m.kiroCreditEstimate ? t.accentText : t.warning }} className="font-semibold mt-0.5">
+                      {m.apiEquivUsd !== null
+                        ? formatMoney(m.apiEquivUsd, vm.currency, 2, vm.currencyProvenance)
+                        : m.kiroCreditEstimate
+                          ? <KiroCreditEstimateValue valueText={formatMoney(m.kiroCreditEstimate.usd, vm.currency, 2, vm.currencyProvenance)} label={m.kiroCreditEstimate.label} isDark={isDark} />
+                          : 'Unknown'}
                     </div>
                   </div>
                 </div>
@@ -440,10 +444,12 @@ export function ModelsWorkspace({
               key: 'apiEquivUsd',
               label: 'API-Eq Val',
               align: 'right',
-              sortValue: (r) => r.apiEquivUsd ?? -1,
+              sortValue: (r) => r.apiEquivUsd ?? r.kiroCreditEstimate?.usd ?? -1,
               render: (r) =>
                 r.apiEquivUsd !== null ? (
                   <span className="font-semibold">{formatMoney(r.apiEquivUsd, vm.currency, 2, vm.currencyProvenance)}</span>
+                ) : r.kiroCreditEstimate ? (
+                  <KiroCreditEstimateValue valueText={formatMoney(r.kiroCreditEstimate.usd, vm.currency, 2, vm.currencyProvenance)} label={r.kiroCreditEstimate.label} isDark={isDark} />
                 ) : (
                   <span style={{ color: t.warning }} className="text-[11px] font-mono">
                     Unknown

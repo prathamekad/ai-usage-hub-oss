@@ -31,6 +31,14 @@ export type { SubscriptionLedgerState, SubscriptionProfile, SubscriptionProfileI
 export type { SubscriptionSnapshot, SubscriptionSnapshotInput } from './subscription-types.ts';
 
 export { REFRESH_INTERVAL_OPTIONS, THEME_OPTIONS, defaultDesktopSettings } from '../settings.ts';
+export {
+  DEFAULT_KIRO_CREDIT_ESTIMATION,
+  isValidKiroUsdPerCredit,
+  KIRO_CACHE_HIT_RATE_MAX,
+  KIRO_CODING_INPUT_PER_OUTPUT,
+  KIRO_USD_PER_CREDIT_MAX,
+} from '../../metrics/kiro-credit-estimate.ts';
+export type { KiroCreditEstimationMode } from '../../metrics/kiro-credit-estimate.ts';
 export type { DesktopCurrency, DesktopTheme, DisplayDensity, ManualModelPriceOverride } from '../settings.ts';
 export type { DashboardSnapshot, DashboardSnapshotQuery, RefreshState };
 export type { DesktopSettingsPatch, DesktopSettingsV1, CredentialStatus, DesktopCredentialName };

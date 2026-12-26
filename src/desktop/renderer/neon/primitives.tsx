@@ -256,7 +256,16 @@ export function MetricRibbon({
 }
 
 /** Credits are a separate unit, so they get their own lane instead of a cell beside token or currency totals. */
-export function CreditsLane({ credits, isDark }: { readonly credits: Metric<number>; readonly isDark: boolean }) {
+export function CreditsLane({
+  credits,
+  isDark,
+  estimate,
+}: {
+  readonly credits: Metric<number>;
+  readonly isDark: boolean;
+  /** Opt-in credit-derived USD, already formatted; shown with its provenance badge. */
+  readonly estimate?: { readonly valueText: string; readonly label: string; readonly note: string };
+}) {
   const text = formatCredits(credits);
   if (text === null) return null;
   const t = getTheme(isDark);
@@ -268,8 +277,35 @@ export function CreditsLane({ credits, isDark }: { readonly credits: Metric<numb
     >
       <span className="text-[10.5px] font-medium uppercase tracking-[0.06em]">Kiro credits</span>
       <span style={{ color: t.textPrimary }} className="font-mono text-sm font-semibold tabular-nums">{text}</span>
-      <span>Not converted to money and not included in token or cost totals.</span>
+      {estimate ? (
+        <>
+          <KiroCreditEstimateValue valueText={estimate.valueText} label={estimate.label} title={estimate.note} isDark={isDark} />
+          <span>{estimate.note}</span>
+        </>
+      ) : (
+        <span>Not converted to money and not included in token or cost totals.</span>
+      )}
     </section>
+  );
+}
+
+/** A credit-derived USD figure never appears without its provenance badge. */
+export function KiroCreditEstimateValue({
+  valueText,
+  label,
+  title,
+  isDark,
+}: {
+  readonly valueText: string;
+  readonly label: string;
+  readonly title?: string;
+  readonly isDark: boolean;
+}) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className="font-semibold">~{valueText}</span>
+      <ProvenanceBadge status="estimated" label={label} title={title} isDark={isDark} compact />
+    </span>
   );
 }
 
